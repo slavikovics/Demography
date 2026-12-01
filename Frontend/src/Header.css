@@ -76,6 +76,26 @@
   color: white;
 }
 
+.comboBox-muted {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.header-links {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  margin-left: auto;
+}
+
+.Header-tab-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  margin-left: 0 !important;
+}
+
 .tab-links {
     display: flex;
     gap: 1rem;

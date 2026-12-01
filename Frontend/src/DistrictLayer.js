@@ -1,35 +1,89 @@
+import React, { useMemo } from "react";
 import { GeoJSON } from "react-leaflet";
+import { getTerritoryName, getTranslations } from "./i18n/translations";
+import { getChoroplethColor } from "./utils/geoUtils";
 
-const districtStyle = {
-  color: "#333",
-  weight: 1,
-  fillColor: "#88c",
-  fillOpacity: 0.3,
-};
+export default function DistrictLayer({
+  geoJson,
+  summaryMap,
+  areaMap,
+  metric,
+  language,
+  selectedRegionId,
+  compareIds,
+  onFeatureSelect,
+}) {
+  const t = getTranslations(language);
 
-export default function DistrictLayer({ geoJson, onFeatureSelect }) {
+  const getMetricValue = (regionId) => {
+    const rec = summaryMap[regionId];
+    if (!rec) return null;
+    if (metric === "growth_pct") return rec.growth_pct;
+    if (metric === "female_share") return rec.female_share;
+    if (metric === "density") {
+      const area = areaMap[regionId];
+      return area > 0 ? rec.people / area : null;
+    }
+    return rec.people;
+  };
+
+  const styleFeature = (feature) => {
+    const regionId = feature.properties.regionId;
+    const isSelected = regionId === selectedRegionId;
+    const isCompared = compareIds?.includes(regionId);
+    const val = getMetricValue(regionId);
+    return {
+      color: isSelected ? "#0f172a" : isCompared ? "#7c3aed" : "#334155",
+      weight: isSelected ? 3 : isCompared ? 2.5 : 1,
+      fillColor: getChoroplethColor(metric, val),
+      fillOpacity: isSelected ? 0.85 : 0.68,
+    };
+  };
+
+  const formatTooltipValue = (regionId) => {
+    const rec = summaryMap[regionId];
+    if (!rec) return t.noData;
+    if (metric === "growth_pct") {
+      return rec.growth_pct !== null && rec.growth_pct !== undefined
+        ? `${rec.growth_pct > 0 ? "+" : ""}${rec.growth_pct}%`
+        : "—";
+    }
+    if (metric === "female_share") {
+      return rec.female_share !== null && rec.female_share !== undefined
+        ? `${rec.female_share}%`
+        : "—";
+    }
+    if (metric === "density") {
+      const area = areaMap[regionId];
+      return area > 0 ? `${(rec.people / area).toFixed(1)} ${t.peoplePerKm2}` : "—";
+    }
+    return rec.people.toLocaleString();
+  };
+
   const onEachDistrict = (feature, layer) => {
+    const regionId = feature.properties.regionId;
+    const name = getTerritoryName(feature.properties, language);
+    const valueStr = formatTooltipValue(regionId);
+
     layer.on({
       mouseover: (e) => {
         e.target.setStyle({
-          fillColor: "#E6F0FF",
-          fillOpacity: 0.7,
-          weight: 2
+          weight: 2.5,
+          fillOpacity: 0.88,
         });
       },
       mouseout: (e) => {
-        e.target.setStyle(districtStyle);
+        e.target.setStyle(styleFeature(feature));
       },
-      click: (e) => {
-        const regionId = feature.properties.regionId;
+      click: () => {
         if (regionId) {
           onFeatureSelect(feature);
         }
-      }
+      },
     });
 
-    if (feature.properties?.shapeName) {
-      layer.bindTooltip(feature.properties.shapeName, {
+    if (name) {
+      layer.bindTooltip(`<strong>${name}</strong><br/>${valueStr}`, {
         permanent: false,
         direction: "center",
         className: "district-label",
@@ -37,11 +91,19 @@ export default function DistrictLayer({ geoJson, onFeatureSelect }) {
     }
   };
 
+  // Remount GeoJSON cleanly when language/metric/summary key changes so tooltips & colors stay synchronized
+  const layerKey = useMemo(() => {
+    const sampleKeys = Object.keys(summaryMap).length;
+    const firstVal = Object.values(summaryMap)[0]?.people || 0;
+    return `${language}-${metric}-${selectedRegionId || "none"}-${(compareIds || []).join(",")}-${sampleKeys}-${firstVal}`;
+  }, [language, metric, selectedRegionId, compareIds, summaryMap]);
+
   return (
-    <GeoJSON 
-      data={geoJson} 
-      style={districtStyle} 
-      onEachFeature={onEachDistrict} 
+    <GeoJSON
+      key={layerKey}
+      data={geoJson}
+      style={styleFeature}
+      onEachFeature={onEachDistrict}
     />
   );
 }
