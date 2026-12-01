@@ -121,16 +121,22 @@ def import_full_dataset(
     db.insert_territories(territories)
     db.insert_population_records(all_records)
 
+    # Flush WAL into main tmp_db before atomic replace so no stale sidecars remain
+    with db.get_connection() as conn:
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        conn.execute("PRAGMA journal_mode = DELETE")
+
     # Atomic replace (works even if existing demography.db is owned by root inside writable data/)
     os.replace(tmp_db, target_db)
-    # Remove any stale WAL/SHM sidecar files from previous DB
-    for suffix in ("-wal", "-shm"):
-        sidecar = Path(str(target_db) + suffix)
-        if sidecar.exists():
-            try:
-                sidecar.unlink()
-            except OSError:
-                pass
+    # Remove any stale WAL/SHM sidecar files from previous DB or tmp_db
+    for base in (target_db, tmp_db):
+        for suffix in ("-wal", "-shm"):
+            sidecar = Path(str(base) + suffix)
+            if sidecar.exists():
+                try:
+                    sidecar.unlink()
+                except OSError:
+                    pass
     logger.info("Replaced %s successfully.", target_db)
 
     if not skip_forecasts:
