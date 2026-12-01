@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import L from 'leaflet';
 import { MapContainer, TileLayer, ZoomControl, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import CountryCard from './CountryCard';
@@ -120,13 +121,15 @@ export default function BelarusDistrictMap({
           }
         : null);
 
+  // Large SVG viewport padding prevents clipping off-screen districts during flyTo/pan animations
+  const svgRenderer = useMemo(() => L.svg({ padding: 2 }), []);
+
   const selectedFeature = selectedRegionId ? featureById[selectedRegionId] || null : null;
   const layerKey = [
     indicator,
     year,
     model,
     language,
-    selectedRegionId,
     loading ? 'loading' : 'ready',
     Object.keys(activeValues).length,
   ].join('|');
@@ -141,6 +144,7 @@ export default function BelarusDistrictMap({
         zoomSnap={0.25}
         zoomControl={false}
         attributionControl={false}
+        renderer={svgRenderer}
         className="map-canvas"
       >
         <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
@@ -155,6 +159,7 @@ export default function BelarusDistrictMap({
           values={activeValues}
           noData={noData}
           unit={unit}
+          renderer={svgRenderer}
         />
         <FocusSelectedFeature feature={selectedFeature} />
       </MapContainer>

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { GeoJSON } from 'react-leaflet';
 import { formatNumber, localizeUnit } from './format';
 
@@ -10,12 +10,14 @@ const escapeHtml = (text) =>
 
 /**
  * Слой районов. Без colorOf выглядит как исходная карта; с colorOf — тематическая раскраска.
- * Слой пересоздаётся при смене ключа (показатель, год, модель, язык, выбранный район).
+ * Слой пересоздаётся при смене данных (показатель, год, модель, язык), а смена выделенного
+ * района обновляет стили на месте без перемонтирования GeoJSON во время анимации карты.
  */
 export default function DistrictLayer({
-  geoJson, language, selectedId, onFeatureSelect, colorOf, values, noData, unit, layerKey,
+  geoJson, language, selectedId, onFeatureSelect, colorOf, values, noData, unit, layerKey, renderer,
 }) {
   const colored = typeof colorOf === 'function';
+  const geoJsonRef = useRef(null);
 
   const styleFor = useMemo(() => (feature) => {
     const isSelected = selectedId !== null && feature.properties.regionId === selectedId;
@@ -30,6 +32,22 @@ export default function DistrictLayer({
     return isSelected ? { ...style, color: '#1a365d', weight: 3, fillOpacity: Math.max(style.fillOpacity, 0.6) } : style;
   }, [colored, colorOf, values, noData, selectedId]);
 
+  const styleForRef = useRef(styleFor);
+  styleForRef.current = styleFor;
+
+  useEffect(() => {
+    const group = geoJsonRef.current;
+    if (!group) return;
+    group.setStyle(styleFor);
+    if (selectedId !== null) {
+      group.eachLayer((layer) => {
+        if (layer.feature?.properties?.regionId === selectedId) {
+          layer.bringToFront();
+        }
+      });
+    }
+  }, [styleFor, selectedId]);
+
   const onEachFeature = (feature, layer) => {
     const { shapeName, shapeNameRu, regionId } = feature.properties;
     const title = language === 'russian' && shapeNameRu ? shapeNameRu : shapeName;
@@ -39,7 +57,7 @@ export default function DistrictLayer({
         event.target.setStyle({ weight: 3, color: '#1a365d', fillOpacity: colored ? 0.95 : 0.7 });
         event.target.bringToFront();
       },
-      mouseout: (event) => event.target.setStyle(styleFor(feature)),
+      mouseout: (event) => event.target.setStyle(styleForRef.current(feature)),
       click: () => { if (regionId) onFeatureSelect(feature); },
     });
 
@@ -55,6 +73,13 @@ export default function DistrictLayer({
   };
 
   return (
-    <GeoJSON key={layerKey} data={geoJson} style={styleFor} onEachFeature={onEachFeature} />
+    <GeoJSON
+      ref={geoJsonRef}
+      key={layerKey}
+      data={geoJson}
+      style={styleFor}
+      onEachFeature={onEachFeature}
+      renderer={renderer}
+    />
   );
 }

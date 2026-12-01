@@ -18,7 +18,8 @@
 .map-overlay > * { pointer-events: auto; flex-shrink: 0; }
 
 .map-overlay--left { top: 16px; left: 16px; width: 300px; max-height: calc(100% - 32px); overflow-y: auto; border-radius: 16px; }
-.map-overlay--right { top: 16px; right: 16px; width: 350px; max-height: calc(100% - 110px); }
+.map-overlay--right { top: 16px; right: 16px; bottom: 16px; width: 350px; }
+.map-overlay--right > .side-panel { flex: 0 1 auto; min-height: 0; max-height: 100%; }
 
 .map-hint {
   position: absolute;
@@ -56,6 +57,7 @@
 @keyframes panel-in { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
 
 .card-header {
+  flex-shrink: 0;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -106,7 +108,7 @@
 .card-header__close:hover { background: rgba(255, 255, 255, 0.32); }
 .card-header__close:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 
-.card-body { padding: 14px; overflow-y: auto; min-height: 0; }
+.card-body { flex: 1 1 auto; padding: 14px; overflow-y: auto; min-height: 0; }
 
 .badge {
   display: inline-block;
@@ -317,6 +319,7 @@
 /* ---------- вкладки и демографические графики в панели района ---------- */
 
 .panel-tabs {
+  flex-shrink: 0;
   display: flex;
   border-bottom: 1px solid #e2e8f0;
   background: #f8fafc;
@@ -570,7 +573,8 @@
     right: 8px;
     bottom: 8px;
     width: auto;
-    max-height: 58%;
+    height: 58%;
+    justify-content: flex-end;
   }
 
   .map-stage--panel .map-overlay--left { display: none; }
