@@ -1,133 +1,336 @@
+import csv
+import io
+import logging
+import os
+from typing import Dict, List, Optional
+
 from fastapi import FastAPI, HTTPException, Query
-from typing import List, Optional
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
+
 from data_storage.database import DemographyDatabase
 from models.population_record import PopulationRecord
-from models.territory import Territory
 from models.table_record import TableRecord
-from fastapi.middleware.cors import CORSMiddleware
+from models.territory import Territory
 
-app = FastAPI(
-    title="Demography API",
-    description="API for accessing population data and forecasts",
-    version="1.0.0"
+logging.basicConfig(
+    level=os.environ.get("LOG_LEVEL", "INFO"),
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
 )
+logger = logging.getLogger(__name__)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
-db = DemographyDatabase()
+class TimeSeriesPoint(BaseModel):
+    year: int
+    gender: str
+    model: str
+    people: int
+    people_lower: Optional[int] = None
+    people_upper: Optional[int] = None
 
-@app.get("/")
-async def root():
-    return {"message": "Demography API is running", "version": "1.0.0"}
 
-@app.get("/population/")
-async def get_population_records(
-    territory_id: int = Query(..., description="Territory ID"),
-    year: int = Query(..., description="Year to query"),
-    model: Optional[str] = Query(None, description="Forecast model: 'historical', 'prophet', 'linear', 'exponential'")
-):
-    if year <= 2024:
-        model = 'historical'
+class RegionSummary(BaseModel):
+    id: int
+    name_ru: Optional[str] = None
+    name_en: Optional[str] = None
 
-    try:
-        population_data = db.get_population_by_territory_and_year(territory_id, year, model)
-        
-        if not population_data:
-            raise HTTPException(
-                status_code=404,
-                detail=f"No population data found for territory {territory_id} in year {year}" + 
-                       (f" with model {model}" if model else "")
+
+class ModelMetric(BaseModel):
+    model: str
+    mae: Optional[float] = None
+    mape: Optional[float] = None
+    rmse: Optional[float] = None
+    evaluated_years: Optional[str] = None
+    sample_count: Optional[int] = None
+
+
+class MetadataResponse(BaseModel):
+    min_year: int
+    max_historical_year: int
+    max_year: int
+    forecast_models: List[str]
+    country_id: int
+    regions: List[RegionSummary]
+    model_metrics: List[ModelMetric]
+
+
+class TerritoriesResponse(BaseModel):
+    territories: List[Territory]
+    count: int
+
+
+class InterestingItem(BaseModel):
+    id: int
+    name_ru: str
+    name_en: str
+    value: Optional[float] = None
+    people: int
+    growth: Optional[int] = None
+    growth_pct: Optional[float] = None
+
+
+class InterestingDataResponse(BaseModel):
+    min_population: Optional[InterestingItem] = None
+    max_population: Optional[InterestingItem] = None
+    lowest_growth: Optional[InterestingItem] = None
+    highest_growth: Optional[InterestingItem] = None
+    lowest_growth_pct: Optional[InterestingItem] = None
+    highest_growth_pct: Optional[InterestingItem] = None
+
+
+def create_app(db_instance: Optional[DemographyDatabase] = None) -> FastAPI:
+    application = FastAPI(
+        title="Demography API",
+        description="API for accessing Belarusian population data and forecasts",
+        version="2.0.0",
+    )
+
+    raw_origins = os.environ.get("CORS_ORIGINS", "*").strip()
+    if raw_origins == "*":
+        allow_origins = ["*"]
+        allow_credentials = False
+    else:
+        allow_origins = [o.strip() for o in raw_origins.split(",") if o.strip()]
+        allow_credentials = True
+
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=allow_origins,
+        allow_credentials=allow_credentials,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    db = db_instance or DemographyDatabase()
+    application.state.db = db
+
+    def _resolve_model(year: int, model: Optional[str]) -> Optional[str]:
+        max_hist = db.get_max_historical_year()
+        if year <= max_hist:
+            return "historical"
+        return model
+
+    @application.get("/")
+    async def root():
+        return {"message": "Demography API is running", "version": "2.0.0"}
+
+    @application.get("/metadata/", response_model=MetadataResponse)
+    async def get_metadata():
+        try:
+            return db.get_metadata()
+        except Exception as exc:
+            logger.exception("Failed to load metadata")
+            raise HTTPException(status_code=500, detail="Internal server error") from exc
+
+    @application.get("/population/", response_model=List[PopulationRecord])
+    async def get_population_records(
+        territory_id: int = Query(..., description="Territory ID"),
+        year: int = Query(..., description="Year to query"),
+        model: Optional[str] = Query(
+            None,
+            description="Forecast model: 'historical', 'prophet', 'linear', 'exponential'",
+        ),
+    ):
+        effective_model = _resolve_model(year, model)
+        try:
+            population_data = db.get_population_by_territory_and_year(
+                territory_id, year, effective_model
             )
-        
-        records = []
-        for record_tuple in population_data:
-            record = PopulationRecord.from_tuple(record_tuple)
-            records.append(record)
-        
-        return records
-        
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+            if not population_data:
+                raise HTTPException(
+                    status_code=404,
+                    detail=(
+                        f"No population data found for territory {territory_id} in year {year}"
+                        + (f" with model {effective_model}" if effective_model else "")
+                    ),
+                )
+            return [PopulationRecord.from_tuple(record) for record in population_data]
+        except HTTPException:
+            raise
+        except Exception as exc:
+            logger.exception("Failed to fetch population records")
+            raise HTTPException(status_code=500, detail="Internal server error") from exc
 
-@app.get("/population/models/")
-async def get_available_models(
-    territory_id: int = Query(..., description="Territory ID")
-):
-    """Получить доступные модели прогнозирования для территории"""
-    try:
-        models = db.get_available_models(territory_id)
-        return {"territory_id": territory_id, "available_models": models}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+    @application.get("/population/timeseries/", response_model=List[TimeSeriesPoint])
+    async def get_population_timeseries(
+        territory_id: int = Query(..., description="Territory ID"),
+        gender: Optional[str] = Query(
+            "Total", description="Gender filter: 'Total', 'Males', 'Females', or empty for all"
+        ),
+        model: Optional[str] = Query(
+            None, description="Optional forecast model filter; omit to return all models"
+        ),
+    ):
+        try:
+            gender_filter = gender if gender else None
+            points = db.get_population_timeseries(
+                territory_id=territory_id,
+                gender=gender_filter,
+                model=model,
+            )
+            if not points:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"No timeseries data found for territory {territory_id}",
+                )
+            return points
+        except HTTPException:
+            raise
+        except Exception as exc:
+            logger.exception("Failed to fetch timeseries for territory %s", territory_id)
+            raise HTTPException(status_code=500, detail="Internal server error") from exc
 
-@app.get("/population/territories/")
-async def get_available_territories():
-    try:
-        territories = db.get_all_territories()
-        territory_list = []
-        
-        for territory_tuple in territories:
-            territory_list.append(Territory.from_tuple(territory_tuple))
-        
-        return {"territories": territory_list, "count": len(territory_list)}
-        
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+    @application.get("/population/models/")
+    async def get_available_models(
+        territory_id: int = Query(..., description="Territory ID"),
+    ):
+        try:
+            models = db.get_available_models(territory_id)
+            return {"territory_id": territory_id, "available_models": models}
+        except Exception as exc:
+            logger.exception("Failed to fetch models for territory %s", territory_id)
+            raise HTTPException(status_code=500, detail="Internal server error") from exc
 
-@app.get("/population_table/")
-async def get_population_table(
+    @application.get("/population/territories/", response_model=TerritoriesResponse)
+    async def get_available_territories():
+        try:
+            territories = [Territory(**item) for item in db.get_territories_with_level()]
+            return {"territories": territories, "count": len(territories)}
+        except Exception as exc:
+            logger.exception("Failed to fetch territories")
+            raise HTTPException(status_code=500, detail="Internal server error") from exc
+
+    @application.get("/map/summary/", response_model=List[TableRecord])
+    async def get_map_summary(
+        year: int = Query(..., description="Year to query"),
+        model: Optional[str] = Query("prophet", description="Forecast model"),
+        level: str = Query("district", description="Aggregation level: 'district' or 'region'"),
+    ):
+        effective_model = _resolve_model(year, model) or "historical"
+        try:
+            rows = db.get_map_summary(year=year, model=effective_model, level=level)
+            return [TableRecord(**row) for row in rows]
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            logger.exception("Failed to fetch map summary")
+            raise HTTPException(status_code=500, detail="Internal server error") from exc
+
+    @application.get("/population_table/", response_model=List[TableRecord])
+    async def get_population_table(
         year: int = Query(...),
-        model: Optional[str] = Query('historical'),
-        sort_by: Optional[str] = Query(None, description="Sort by field"),
-        sorting_direction: Optional[str] = Query("asc", description="Sorting direction: 'asc' or 'desc'")
-):
-    try:
-        if year <= 2024:
-            model = 'historical'
+        model: Optional[str] = Query("historical"),
+        sort_by: Optional[str] = Query("people", description="Sort by field"),
+        sorting_direction: Optional[str] = Query(
+            "desc", description="Sorting direction: 'asc' or 'desc'"
+        ),
+        level: str = Query("district", description="Level: 'district', 'region', or 'all'"),
+        parent_id: Optional[int] = Query(None, description="Filter by parent region ID"),
+        search: Optional[str] = Query(None, description="Search by territory name or ID"),
+    ):
+        effective_model = _resolve_model(year, model) or "historical"
+        try:
+            rows = db.get_population_table(
+                year=year,
+                model=effective_model,
+                sort_by=sort_by,
+                sorting_direction=sorting_direction or "asc",
+                level=level,
+                parent_id=parent_id,
+                search=search,
+            )
+            return [TableRecord(**row) for row in rows]
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            logger.exception("Failed to fetch population table")
+            raise HTTPException(status_code=500, detail="Internal server error") from exc
 
-        population_table = db.get_population_table(year, model, sort_by, sorting_direction)
-        records = []
-        for record_tuple in population_table:
-            record = TableRecord.from_tuple(record_tuple)
-            records.append(record)
+    @application.get("/population_table/fields")
+    async def get_population_table_fields():
+        try:
+            return {"fields": db.get_population_table_fields()}
+        except Exception as exc:
+            logger.exception("Failed to fetch population table fields")
+            raise HTTPException(status_code=500, detail="Internal server error") from exc
 
-        return [record.to_dict() for record in records]
-
-    except Exception as e:
-        print(e)
-        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
-
-@app.get("/population_table/fields")
-async def get_population_table_fields():
-    try:
-        fields = db.get_population_table_fields()
-        return {"fields": fields}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
-
-@app.get("/population_table/interesting_data")
-async def get_interesting_data(
+    @application.get("/population_table/interesting_data", response_model=InterestingDataResponse)
+    async def get_interesting_data(
         year: int = Query(...),
-        model: Optional[str] = Query('historical')):
-    try:
-        if year <= 2024:
-            model = 'historical'
+        model: Optional[str] = Query("historical"),
+        level: str = Query("district", description="Level: 'district', 'region', or 'all'"),
+    ):
+        effective_model = _resolve_model(year, model) or "historical"
+        try:
+            return db.get_interesting_data(year=year, model=effective_model, level=level)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            logger.exception("Failed to fetch interesting data")
+            raise HTTPException(status_code=500, detail="Internal server error") from exc
 
-        fields = db.get_interesting_data(year, model)
-        return {"fields": fields}
-    except Exception as e:
-        print(e)
-        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+    @application.get("/population_table/export")
+    async def export_population_table_csv(
+        year: int = Query(...),
+        model: Optional[str] = Query("historical"),
+        sort_by: Optional[str] = Query("people"),
+        sorting_direction: Optional[str] = Query("desc"),
+        level: str = Query("district"),
+        parent_id: Optional[int] = Query(None),
+        search: Optional[str] = Query(None),
+    ):
+        effective_model = _resolve_model(year, model) or "historical"
+        try:
+            rows = db.get_population_table(
+                year=year,
+                model=effective_model,
+                sort_by=sort_by,
+                sorting_direction=sorting_direction or "desc",
+                level=level,
+                parent_id=parent_id,
+                search=search,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        output = io.StringIO()
+        fieldnames = [
+            "id",
+            "name_ru",
+            "name_en",
+            "people",
+            "males",
+            "females",
+            "female_share",
+            "growth",
+            "growth_pct",
+        ]
+        writer = csv.DictWriter(output, fieldnames=fieldnames)
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({k: row.get(k) for k in fieldnames})
+
+        filename = f"demography_{level}_{year}_{effective_model}.csv"
+        return StreamingResponse(
+            iter([output.getvalue()]),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+
+    return application
+
+
+app = create_app()
+
 
 def main():
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=5000)
+
+    host = os.environ.get("API_HOST", "0.0.0.0")
+    port = int(os.environ.get("API_PORT", "5000"))
+    uvicorn.run(app, host=host, port=port)
+
 
 if __name__ == "__main__":
     main()

@@ -1,8 +1,6 @@
-version: '3.8'
-
 services:
   backend:
-    build: 
+    build:
       context: ./data
       dockerfile: Dockerfile
     ports:
@@ -10,20 +8,18 @@ services:
     volumes:
       - ./data/:/app/
     environment:
-      - FLASK_ENV=production
       - PYTHONPATH=/app
-    command: >
-      sh -c "python -m prepare || python -m run"
+      - LOG_LEVEL=INFO
+      - CORS_ORIGINS=http://localhost:3001,http://localhost:3000
+    command: ["python", "-m", "prepare"]
 
   frontend:
-    build: 
+    build:
       context: ./Frontend
       dockerfile: Dockerfile
+      args:
+        REACT_APP_API_URL: ${REACT_APP_API_URL:-http://localhost:5000}
     ports:
       - "3001:3001"
-    volumes:
-      - ./Frontend/src/:/app/src
     depends_on:
       - backend
-    environment:
-      - REACT_APP_API_URL=http://localhost:5000

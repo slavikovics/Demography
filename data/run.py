@@ -1,12 +1,18 @@
-from data_storage.main import main as load_data
-from forecasts.population_forecast import build_population_forecasts_for_all_districts
+import logging
+
 from api.main import main as start_api
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+)
+logger = logging.getLogger(__name__)
 
 
 def run():
-    print('\nStarting api')
+    logger.info("Starting API server")
     start_api()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     run()

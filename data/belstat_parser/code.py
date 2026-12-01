@@ -1,5 +1,4 @@
 class Code:
-
     def __init__(self, code_id, urn, name, name_ru, name_en, parent_id):
         self.code_id = code_id
         self.urn = urn
@@ -11,66 +10,50 @@ class Code:
 
     def __str__(self):
         if self.parent is None:
-            return f'Code \"{self.name_en}\", id: \"{self.code_id}\".'
+            return f'Code "{self.name_en}", id: "{self.code_id}".'
+        return f'Code "{self.name_en}", id: "{self.code_id}". --> Parent: "{str(self.parent)}"'
 
-        return f'Code \"{self.name_en}\", id: \"{self.code_id}\". --> Parent: \"{str(self.parent)}\"'
-
-    def resolve_parent(self, codes):
+    def resolve_parent(self, codes_by_id):
         if self.parent_id is None:
             return
 
-        for code in codes:
-            if code.code_id == self.parent_id:
-                self.parent = code
-                return
-
-        raise Exception(f'Failed to resolve parent for code: {self.name_en}, id: {self.code_id}')
+        parent = codes_by_id.get(self.parent_id)
+        if parent is None:
+            raise ValueError(
+                f"Failed to resolve parent {self.parent_id} for code: {self.name_en}, id: {self.code_id}"
+            )
+        self.parent = parent
 
     @staticmethod
     def build_code(code):
         try:
-            code_id = code['id']
-            urn = code['urn']
-            name = code['name']
-
-            try:
-                name_ru = code['names']['ru']
-            except KeyError:
-                name_ru = 'N/A'
-
-            try:
-                name_en = code['names']['en']
-            except KeyError:
-                name_en = 'N/A'
-
-            parent_id = code['parent']
-
-            if parent_id is not None and str(parent_id) == '':
+            code_id = code["id"]
+            urn = code["urn"]
+            name = code["name"]
+            names = code.get("names", {})
+            name_ru = names.get("ru", "N/A")
+            name_en = names.get("en", "N/A")
+            parent_id = code.get("parent")
+            if parent_id is not None and str(parent_id) == "":
                 parent_id = None
-
             return Code(code_id, urn, name, name_ru, name_en, parent_id)
-
-        except:
-            raise Exception('Failed to parse code.')
+        except (KeyError, TypeError) as exc:
+            raise ValueError(f"Failed to parse code: {code}") from exc
 
     @staticmethod
     def transform_concept_id(concept_id):
-        return 'CL_' + concept_id
+        return "CL_" + concept_id
 
     @staticmethod
     def build_all_codes_for_concept(code_lists, concept_id):
-        codes = []
-
+        target_id = Code.transform_concept_id(concept_id)
         for code_list in code_lists:
-            if code_list['id'] !=  Code.transform_concept_id(concept_id):
+            if code_list.get("id") != target_id:
                 continue
 
-            for code in code_list['codes']:
-                codes.append(Code.build_code(code))
-
+            codes = [Code.build_code(code) for code in code_list.get("codes", [])]
+            codes_by_id = {c.code_id: c for c in codes}
             for code in codes:
-                code.resolve_parent(codes)
-
+                code.resolve_parent(codes_by_id)
             return codes
-
-        #raise Exception(f'Failed to find code_list for concept_id: {concept_id}')
+        return None
