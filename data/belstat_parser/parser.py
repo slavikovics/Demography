@@ -12,8 +12,8 @@ REGIONAL_CITY_TO_DISTRICT_PAIRS = REGIONAL_CITY_PAIRS
 WORKING_AGE_GROUPS = ("under working age", "working age", "over working age")
 
 
-def get_territories() -> List[Territory]:
-    dataflow = get_datastructures()
+def get_territories(force_download: bool = False) -> List[Territory]:
+    dataflow = get_datastructures(force_download=force_download)
     territory_concept = dataflow.get_concept_by_id("razrez_594")
     if territory_concept is None or not territory_concept.codes:
         raise ValueError("Territory concept 'razrez_594' not found in Belstat dataflow")
@@ -138,17 +138,34 @@ def process_regional_cities(population_records: List[PopulationRecord]):
     fill_missing_working_age_records(population_records, record_index=record_index)
 
 
-def get_raw_populations(years=None) -> List[PopulationRecord]:
+def get_raw_populations(
+    years=None,
+    full_breakdowns: bool = False,
+    force_download: bool = False,
+) -> List[PopulationRecord]:
     """Население как опубликовано (без добавления городов к районам)."""
-    dataflow = get_datastructures()
-    dataset = get_population(dataflow, years=years)
+    dataflow = get_datastructures(force_download=force_download)
+    dataset = get_population(
+        dataflow,
+        years=years,
+        full_breakdowns=full_breakdowns,
+        force_download=force_download,
+    )
     return [
         PopulationRecord.from_observation(observation)
         for observation in dataset.observations
     ]
 
 
-def get_populations(years=None) -> List[PopulationRecord]:
-    population_records = get_raw_populations(years=years)
+def get_populations(
+    years=None,
+    full_breakdowns: bool = False,
+    force_download: bool = False,
+) -> List[PopulationRecord]:
+    population_records = get_raw_populations(
+        years=years,
+        full_breakdowns=full_breakdowns,
+        force_download=force_download,
+    )
     process_regional_cities(population_records)
     return population_records

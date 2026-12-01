@@ -1,0 +1,12 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.idea/
+.env
+demography.db
+demography.db-*
+temp/
+belstat_full/
+belstat_probe/
