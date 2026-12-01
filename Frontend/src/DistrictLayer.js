@@ -1,127 +1,60 @@
-import React, { useMemo } from "react";
-import { GeoJSON } from "react-leaflet";
-import { getTerritoryName, getTranslations } from "./i18n/translations";
-import { getChoroplethColor } from "./utils/geoUtils";
+import { useMemo } from 'react';
+import { GeoJSON } from 'react-leaflet';
+import { formatNumber, localizeUnit } from './format';
 
+const BASE_STYLE = { color: '#2d3748', weight: 1, fillColor: '#88c', fillOpacity: 0.3 };
+const NO_DATA_COLOR = '#cbd5e0';
+
+const escapeHtml = (text) =>
+  String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/**
+ * Слой районов. Без colorOf выглядит как исходная карта; с colorOf — тематическая раскраска.
+ * Слой пересоздаётся при смене ключа (показатель, год, модель, язык, выбранный район).
+ */
 export default function DistrictLayer({
-  geoJson,
-  summaryMap,
-  areaMap,
-  metric,
-  language,
-  selectedRegionId,
-  compareIds,
-  onFeatureSelect,
+  geoJson, language, selectedId, onFeatureSelect, colorOf, values, noData, unit, layerKey,
 }) {
-  const t = getTranslations(language);
+  const colored = typeof colorOf === 'function';
 
-  const getMetricValue = (regionId) => {
-    const rec = summaryMap[regionId];
-    if (!rec) return null;
-    if (metric === "growth_pct") return rec.growth_pct;
-    if (metric === "female_share") return rec.female_share;
-    if (metric === "urban_share") return rec.urban_share;
-    if (metric === "over_working_share") return rec.over_working_share;
-    if (metric === "dependency_ratio") return rec.dependency_ratio;
-    if (metric === "density") {
-      const area = areaMap[regionId];
-      return area > 0 ? rec.people / area : null;
-    }
-    return rec.people;
-  };
+  const styleFor = useMemo(() => (feature) => {
+    const isSelected = selectedId !== null && feature.properties.regionId === selectedId;
+    let style = BASE_STYLE;
 
-  const styleFeature = (feature) => {
-    const regionId = feature.properties.regionId;
-    const isSelected = regionId === selectedRegionId;
-    const isCompared = compareIds?.includes(regionId);
-    const val = getMetricValue(regionId);
-    return {
-      color: isSelected ? "#0f172a" : isCompared ? "#7c3aed" : "#334155",
-      weight: isSelected ? 3 : isCompared ? 2.5 : 1,
-      fillColor: getChoroplethColor(metric, val),
-      fillOpacity: isSelected ? 0.85 : 0.68,
-    };
-  };
+    if (colored) {
+      const value = values?.[feature.properties.regionId];
+      const color = noData || value === undefined ? NO_DATA_COLOR : colorOf(value);
+      style = { ...BASE_STYLE, fillColor: color || NO_DATA_COLOR, fillOpacity: 0.8, weight: 1, color: '#ffffff' };
+    }
 
-  const formatTooltipValue = (regionId) => {
-    const rec = summaryMap[regionId];
-    if (!rec) return t.noData;
-    if (metric === "growth_pct") {
-      return rec.growth_pct !== null && rec.growth_pct !== undefined
-        ? `${rec.growth_pct > 0 ? "+" : ""}${rec.growth_pct}%`
-        : "—";
-    }
-    if (metric === "female_share") {
-      return rec.female_share !== null && rec.female_share !== undefined
-        ? `${rec.female_share}%`
-        : "—";
-    }
-    if (metric === "urban_share") {
-      return rec.urban_share !== null && rec.urban_share !== undefined
-        ? `${rec.urban_share}%`
-        : "—";
-    }
-    if (metric === "over_working_share") {
-      return rec.over_working_share !== null && rec.over_working_share !== undefined
-        ? `${rec.over_working_share}%`
-        : "—";
-    }
-    if (metric === "dependency_ratio") {
-      return rec.dependency_ratio !== null && rec.dependency_ratio !== undefined
-        ? `${rec.dependency_ratio} ${t.dependencyUnit}`
-        : "—";
-    }
-    if (metric === "density") {
-      const area = areaMap[regionId];
-      return area > 0 ? `${(rec.people / area).toFixed(1)} ${t.peoplePerKm2}` : "—";
-    }
-    return rec.people.toLocaleString();
-  };
+    return isSelected ? { ...style, color: '#1a365d', weight: 3, fillOpacity: Math.max(style.fillOpacity, 0.6) } : style;
+  }, [colored, colorOf, values, noData, selectedId]);
 
-  const onEachDistrict = (feature, layer) => {
-    const regionId = feature.properties.regionId;
-    const name = getTerritoryName(feature.properties, language);
-    const valueStr = formatTooltipValue(regionId);
+  const onEachFeature = (feature, layer) => {
+    const { shapeName, shapeNameRu, regionId } = feature.properties;
+    const title = language === 'russian' && shapeNameRu ? shapeNameRu : shapeName;
 
     layer.on({
-      mouseover: (e) => {
-        e.target.setStyle({
-          weight: 2.5,
-          fillOpacity: 0.88,
-        });
+      mouseover: (event) => {
+        event.target.setStyle({ weight: 3, color: '#1a365d', fillOpacity: colored ? 0.95 : 0.7 });
+        event.target.bringToFront();
       },
-      mouseout: (e) => {
-        e.target.setStyle(styleFeature(feature));
-      },
-      click: () => {
-        if (regionId) {
-          onFeatureSelect(feature);
-        }
-      },
+      mouseout: (event) => event.target.setStyle(styleFor(feature)),
+      click: () => { if (regionId) onFeatureSelect(feature); },
     });
 
-    if (name) {
-      layer.bindTooltip(`<strong>${name}</strong><br/>${valueStr}`, {
-        permanent: false,
-        direction: "center",
-        className: "district-label",
-      });
+    if (!title) return;
+
+    let content = `<strong>${escapeHtml(title)}</strong>`;
+    if (colored && !noData && values?.[regionId] !== undefined) {
+      const unitText = localizeUnit(unit, language);
+      content += `<span class="district-label__value">${escapeHtml(formatNumber(values[regionId], language))}`
+        + `${unitText ? ` ${escapeHtml(unitText)}` : ''}</span>`;
     }
+    layer.bindTooltip(content, { sticky: true, direction: 'top', className: 'district-label', opacity: 1 });
   };
 
-  // Remount GeoJSON cleanly when language/metric/summary key changes so tooltips & colors stay synchronized
-  const layerKey = useMemo(() => {
-    const sampleKeys = Object.keys(summaryMap).length;
-    const firstVal = Object.values(summaryMap)[0]?.people || 0;
-    return `${language}-${metric}-${selectedRegionId || "none"}-${(compareIds || []).join(",")}-${sampleKeys}-${firstVal}`;
-  }, [language, metric, selectedRegionId, compareIds, summaryMap]);
-
   return (
-    <GeoJSON
-      key={layerKey}
-      data={geoJson}
-      style={styleFeature}
-      onEachFeature={onEachDistrict}
-    />
+    <GeoJSON key={layerKey} data={geoJson} style={styleFor} onEachFeature={onEachFeature} />
   );
 }

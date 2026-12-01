@@ -1,27 +1,14 @@
 import logging
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 
 from belstat_parser.population import get_datastructures, get_population
+from belstat_parser.region_utils import REGIONAL_CITY_PAIRS
 from models.population_record import PopulationRecord
 from models.territory import Territory
 
 logger = logging.getLogger(__name__)
 
-# Mapping of regional-subordination cities to their surrounding districts
-# (city_id, district_id)
-REGIONAL_CITY_TO_DISTRICT_PAIRS: List[Tuple[int, int]] = [
-    (919093, 919075),  # г. Барановичи -> Барановичский
-    (919092, 919077),  # г. Брест -> Брестский
-    (919094, 919088),  # г. Пинск -> Пинский
-    (919118, 919099),  # г. Витебск -> Витебский
-    (919119, 919108),  # г. Новополоцк -> Полоцкий
-    (919145, 919126),  # г. Гомель -> Гомельский
-    (919165, 919150),  # г. Гродно -> Гродненский
-    (919200, 919193),  # г. Жодино -> Смолевичский
-    (919225, 919203),  # г. Бобруйск -> Бобруйский
-    (919224, 919215),  # г. Могилев -> Могилевский
-]
-
+REGIONAL_CITY_TO_DISTRICT_PAIRS = REGIONAL_CITY_PAIRS
 WORKING_AGE_GROUPS = ("under working age", "working age", "over working age")
 
 
@@ -143,23 +130,25 @@ def insert_regional_city_to_district(
 
 def process_regional_cities(population_records: List[PopulationRecord]):
     record_index = _build_record_index(population_records)
-    # First recover any missing working-age cell on raw Belstat territories
     fill_missing_working_age_records(population_records, record_index=record_index)
-    # Then merge regional cities into surrounding districts (including urban-only slices)
-    for city_id, district_id in REGIONAL_CITY_TO_DISTRICT_PAIRS:
+    for city_id, district_id in REGIONAL_CITY_PAIRS:
         insert_regional_city_to_district(
             population_records, city_id, district_id, record_index=record_index
         )
-    # Run once more after merges in case a merged district still had one missing cell
     fill_missing_working_age_records(population_records, record_index=record_index)
 
 
-def get_populations(years=None) -> List[PopulationRecord]:
+def get_raw_populations(years=None) -> List[PopulationRecord]:
+    """Население как опубликовано (без добавления городов к районам)."""
     dataflow = get_datastructures()
     dataset = get_population(dataflow, years=years)
-    population_records = [
+    return [
         PopulationRecord.from_observation(observation)
         for observation in dataset.observations
     ]
+
+
+def get_populations(years=None) -> List[PopulationRecord]:
+    population_records = get_raw_populations(years=years)
     process_regional_cities(population_records)
     return population_records

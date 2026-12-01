@@ -121,6 +121,35 @@ def import_full_dataset(
     db.insert_territories(territories)
     db.insert_population_records(all_records)
 
+    # Preserve existing Belstat indicators (births, deaths, migration, etc.) if already loaded
+    if target_db.exists():
+        import sqlite3
+
+        try:
+            with sqlite3.connect(f"file:{target_db}?mode=ro", uri=True) as old_conn:
+                has_ind = old_conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='indicators'"
+                ).fetchone()
+                if has_ind:
+                    ind_rows = old_conn.execute(
+                        "SELECT territory_id, indicator_code, year, value, unit, model FROM indicators"
+                    ).fetchall()
+                    if ind_rows:
+                        with db.get_connection() as new_conn:
+                            new_conn.executemany(
+                                """
+                                INSERT OR REPLACE INTO indicators (
+                                    territory_id, indicator_code, year, value, unit, model
+                                )
+                                VALUES (?, ?, ?, ?, ?, ?)
+                                """,
+                                ind_rows,
+                            )
+                            new_conn.commit()
+                        logger.info("Preserved %d existing indicator records.", len(ind_rows))
+        except sqlite3.Error as exc:
+            logger.warning("Could not copy existing indicators from %s: %s", target_db, exc)
+
     # Flush WAL into main tmp_db before atomic replace so no stale sidecars remain
     with db.get_connection() as conn:
         conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")

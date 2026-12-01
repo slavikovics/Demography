@@ -5,19 +5,20 @@ import sqlite3
 from pathlib import Path
 from typing import Optional
 
+from repositories.indicator_repository import IndicatorRepository
 from repositories.population_repository import PopulationRepository
 from repositories.territory_repository import TerritoryRepository
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "demography.db"
-ALLOWED_EXPORT_TABLES = frozenset({"territories", "population"})
+ALLOWED_EXPORT_TABLES = frozenset({"territories", "population", "indicators"})
 
 
 def resolve_db_path(db_path: Optional[str] = None) -> str:
     if db_path is not None:
         return str(db_path)
-    env_path = os.environ.get("DEMOGRAPHY_DB_PATH")
+    env_path = os.environ.get("DEMOGRAPHY_DB_PATH") or os.environ.get("DEMOGRAPHY_DB")
     if env_path:
         return env_path
     return str(DEFAULT_DB_PATH)
@@ -28,6 +29,7 @@ class DemographyDatabase:
         self.db_path = resolve_db_path(db_path)
         self.territory_repo = TerritoryRepository(self.db_path)
         self.population_repo = PopulationRepository(self.db_path)
+        self.indicator_repo = IndicatorRepository(self.db_path)
         self.init_database()
 
     def get_connection(self) -> sqlite3.Connection:
@@ -72,6 +74,21 @@ class DemographyDatabase:
 
                 cursor.execute(
                     """
+                    CREATE TABLE IF NOT EXISTS indicators (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        territory_id INTEGER NOT NULL,
+                        indicator_code TEXT NOT NULL,
+                        year INTEGER NOT NULL,
+                        value REAL NOT NULL,
+                        unit TEXT,
+                        model TEXT NOT NULL DEFAULT 'historical',
+                        UNIQUE(territory_id, indicator_code, year, model)
+                    )
+                    """
+                )
+
+                cursor.execute(
+                    """
                     CREATE TABLE IF NOT EXISTS model_metrics (
                         model TEXT PRIMARY KEY,
                         mae REAL,
@@ -93,6 +110,12 @@ class DemographyDatabase:
                 if "people_upper" not in existing_cols:
                     cursor.execute("ALTER TABLE population ADD COLUMN people_upper INTEGER")
 
+                cursor.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_indicators_code_year ON indicators(indicator_code, year)"
+                )
+                cursor.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_indicators_territory ON indicators(territory_id)"
+                )
                 cursor.execute(
                     "CREATE INDEX IF NOT EXISTS idx_population_territory ON population(territory_id)"
                 )
@@ -121,6 +144,7 @@ class DemographyDatabase:
             else:
                 raise
 
+    # Territories
     def insert_territories(self, territories_data):
         return self.territory_repo.insert_territories(territories_data)
 
@@ -139,6 +163,7 @@ class DemographyDatabase:
     def delete_territory(self, territory_id: int):
         return self.territory_repo.delete_territory(territory_id)
 
+    # Population
     def insert_population_records(self, population_data):
         return self.population_repo.insert_population_records(population_data)
 
@@ -215,6 +240,44 @@ class DemographyDatabase:
 
     def get_model_metrics(self):
         return self.population_repo.get_model_metrics()
+
+    # Additional Belstat indicators
+    def insert_indicator_records(self, records):
+        return self.indicator_repo.insert_indicator_records(records)
+
+    def count_indicator_records(self) -> int:
+        return self.indicator_repo.count()
+
+    def get_indicator_by_year(
+        self, indicator_code: str, year: int, model: str = "historical"
+    ):
+        return self.indicator_repo.get_by_year(indicator_code, year, model)
+
+    def get_indicator_series(
+        self, indicator_code: str, territory_id: int, model: str = "historical"
+    ):
+        return self.indicator_repo.get_series(indicator_code, territory_id, model)
+
+    def get_indicator_years(self, indicator_code: str, model: str = "historical"):
+        return self.indicator_repo.get_available_years(indicator_code, model)
+
+    def get_indicator_table(
+        self,
+        indicator_code: str,
+        year: int,
+        model: str = "historical",
+        sort_by: str = "name_ru",
+        sorting_direction: str = "asc",
+    ):
+        return self.indicator_repo.get_table(
+            indicator_code, year, model, sort_by, sorting_direction
+        )
+
+    def get_indicator_territory_ids(self, indicator_code: str):
+        return self.indicator_repo.get_territory_ids(indicator_code)
+
+    def count_indicator_forecasts(self) -> int:
+        return self.indicator_repo.count_forecasts()
 
     def export_to_csv(self, table_name: str, csv_path: str):
         if table_name not in ALLOWED_EXPORT_TABLES:

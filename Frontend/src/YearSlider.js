@@ -1,115 +1,133 @@
-import React, { useEffect, useState } from "react";
-import { getTranslations } from "./i18n/translations";
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { MAX_YEAR, MIN_YEAR } from './config';
+import './YearSlider.css';
 
-function YearSlider({
+function Icon({ name }) {
+  const paths = {
+    play: <path d="M6 4.5v11l9-5.5-9-5.5z" fill="currentColor" />,
+    pause: <><rect x="5" y="4" width="3.6" height="12" rx="1" fill="currentColor" /><rect x="11.4" y="4" width="3.6" height="12" rx="1" fill="currentColor" /></>,
+    prev: <path d="M12.5 4.5L7 10l5.5 5.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
+    next: <path d="M7.5 4.5L13 10l-5.5 5.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
+  };
+  return <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false">{paths[name]}</svg>;
+}
+
+const PLAY_INTERVAL_MS = 900;
+
+export default function YearSlider({
+  t,
   year,
   onYearChange,
-  minYear = 2010,
-  maxHistoricalYear = 2024,
-  maxYear = 2034,
-  language = "russian",
+  lastHistoricalYear,
+  sourceLabel,
+  minYear = MIN_YEAR,
+  maxYear = MAX_YEAR,
 }) {
-  const [isPlaying, setIsPlaying] = useState(false);
-  const t = getTranslations(language);
+  const [playing, setPlaying] = useState(false);
+  const yearRef = useRef(year);
+  yearRef.current = year;
 
-  const years = Array.from(
-    { length: Math.max(1, maxYear - minYear + 1) },
-    (_, i) => minYear + i
+  const years = useMemo(
+    () => Array.from({ length: Math.max(1, maxYear - minYear + 1) }, (_, i) => minYear + i),
+    [minYear, maxYear]
   );
-  const totalSpan = Math.max(1, maxYear - minYear);
-  const splitPercent = Math.min(
-    100,
-    Math.max(0, ((maxHistoricalYear - minYear) / totalSpan) * 100)
-  );
+  const isForecast = year > lastHistoricalYear;
+  const span = Math.max(1, maxYear - minYear);
+
+  // доля шкалы (0..1) по году
+  const share = (value) => (value - minYear) / span;
 
   useEffect(() => {
-    if (!isPlaying) return undefined;
-    const interval = setInterval(() => {
-      onYearChange((prev) => {
-        if (prev >= maxYear) {
-          setIsPlaying(false);
-          return prev;
-        }
-        return prev + 1;
-      });
-    }, 700);
-    return () => clearInterval(interval);
-  }, [isPlaying, maxYear, onYearChange]);
+    if (!playing) return undefined;
+    const timer = setInterval(() => {
+      if (yearRef.current >= maxYear) {
+        setPlaying(false);
+        return;
+      }
+      onYearChange(yearRef.current + 1);
+    }, PLAY_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [playing, onYearChange, maxYear]);
 
-  const handleTogglePlay = () => {
-    if (!isPlaying && year >= maxYear) {
-      onYearChange(minYear);
-    }
-    setIsPlaying((prev) => !prev);
+  const togglePlay = () => {
+    if (!playing && year >= maxYear) onYearChange(minYear);
+    setPlaying((value) => !value);
+  };
+
+  const step = (delta) => {
+    setPlaying(false);
+    onYearChange(Math.min(maxYear, Math.max(minYear, year + delta)));
   };
 
   return (
-    <div className="year-slider-container">
-      <div className="year-slider-row">
-        <button
-          type="button"
-          className="slider-play-btn"
-          onClick={handleTogglePlay}
-          aria-label={isPlaying ? t.pause : t.play}
-          title={isPlaying ? t.pause : t.play}
-        >
-          {isPlaying ? "❚❚" : "▶"}
+    <div className="year-slider" style={{ '--share': share(year), '--forecast-start': share(lastHistoricalYear + 0.5) }}>
+      <div className="year-slider__controls">
+        <button type="button" className="icon-button" onClick={() => step(-1)} disabled={year <= minYear}
+                aria-label={t('slider.prev')} title={t('slider.prev')}>
+          <Icon name="prev" />
         </button>
+        <button type="button" className="icon-button icon-button--primary" onClick={togglePlay}
+                aria-label={playing ? t('slider.pause') : t('slider.play')}
+                title={playing ? t('slider.pause') : t('slider.play')}>
+          <Icon name={playing ? 'pause' : 'play'} />
+        </button>
+        <button type="button" className="icon-button" onClick={() => step(1)} disabled={year >= maxYear}
+                aria-label={t('slider.next')} title={t('slider.next')}>
+          <Icon name="next" />
+        </button>
+      </div>
 
-        <div className="year-slider">
-          <div className="slider-zone-labels">
-            <span className="zone-label zone-hist" style={{ width: `${splitPercent}%` }}>
-              {t.historicalRange} ({minYear}–{maxHistoricalYear})
-            </span>
-            {maxYear > maxHistoricalYear && (
-              <span
-                className="zone-label zone-forecast"
-                style={{ width: `${100 - splitPercent}%` }}
+      <div className="year-slider__current" aria-live="polite">
+        <span className="year-slider__year">{year}</span>
+        <span className={`source-chip${isForecast ? ' source-chip--forecast' : ''}`} title={sourceLabel}>{sourceLabel}</span>
+      </div>
+
+      <div className="year-slider__track-area">
+        <div className="year-slider__track" aria-hidden="true">
+          <div className="year-slider__forecast-zone" />
+          <div className="year-slider__fill" />
+        </div>
+        <input
+          type="range"
+          className="year-slider__input"
+          min={minYear}
+          max={maxYear}
+          step={1}
+          value={year}
+          aria-label={t('slider.label')}
+          aria-valuetext={`${year}`}
+          onChange={(event) => { setPlaying(false); onYearChange(Number(event.target.value)); }}
+        />
+        <div className="year-slider__ticks" aria-hidden="true">
+          {years.map((value) => {
+            const major = value % 5 === 0 || value === minYear || value === maxYear;
+            return (
+              <button
+                key={value}
+                type="button"
+                tabIndex={-1}
+                className={
+                  'tick'
+                  + (major ? ' tick--major' : '')
+                  + (value === year ? ' tick--active' : '')
+                  + (value > lastHistoricalYear ? ' tick--forecast' : '')
+                }
+                style={{ '--tick-share': share(value) }}
+                onClick={() => { setPlaying(false); onYearChange(value); }}
               >
-                {t.forecastRange} ({maxHistoricalYear + 1}–{maxYear})
-              </span>
-            )}
-          </div>
-
-          <div className="slider-container">
-            <input
-              type="range"
-              id="year"
-              min={minYear}
-              max={maxYear}
-              value={year}
-              onChange={(e) => {
-                setIsPlaying(false);
-                onYearChange(parseInt(e.target.value, 10));
-              }}
-              className="slider-input"
-              style={{
-                background: `linear-gradient(90deg, #3b82f6 0%, #3b82f6 ${splitPercent}%, #f59e0b ${splitPercent}%, #f59e0b 100%)`,
-              }}
-            />
-            <div className="slider-ticks">
-              {years.map((currentYear) => {
-                const isForecast = currentYear > maxHistoricalYear;
-                return (
-                  <div
-                    key={currentYear}
-                    className={`slider-tick ${currentYear === year ? "active" : ""} ${
-                      isForecast ? "forecast-tick" : ""
-                    }`}
-                    style={{
-                      left: `${((currentYear - minYear) / totalSpan) * 100}%`,
-                    }}
-                  >
-                    <span className="tick-label">{currentYear}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+                <span className="tick__mark" />
+                <span className="tick__label">{value}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="year-slider__zones" aria-hidden="true">
+          <span>{t('slider.historyZone')}</span>
+          <span style={{ left: 'calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--forecast-start))' }}>
+            {t('slider.forecastZone')}
+          </span>
         </div>
       </div>
     </div>
   );
 }
-
-export default YearSlider;

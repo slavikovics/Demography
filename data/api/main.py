@@ -10,9 +10,17 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from data_storage.database import DemographyDatabase
+from indicator_catalog import INDICATORS
+from models.indicator_record import IndicatorRecord
 from models.population_record import PopulationRecord
 from models.table_record import TableRecord
 from models.territory import Territory
+
+try:
+    from api.chat import lifespan as chat_lifespan, router as chat_router
+except ImportError:
+    chat_lifespan = None
+    chat_router = None
 
 logging.basicConfig(
     level=os.environ.get("LOG_LEVEL", "INFO"),
@@ -127,11 +135,17 @@ class InterestingDataResponse(BaseModel):
     highest_growth_pct: Optional[InterestingItem] = None
 
 
-def create_app(db_instance: Optional[DemographyDatabase] = None) -> FastAPI:
+def create_app(
+    db_instance: Optional[DemographyDatabase] = None,
+    enable_chat: Optional[bool] = None,
+) -> FastAPI:
+    use_chat = (chat_router is not None) if enable_chat is None else (enable_chat and chat_router is not None)
+
     application = FastAPI(
         title="Demography API",
-        description="API for accessing Belarusian population data, age/urban breakdowns, and forecasts",
-        version="2.1.0",
+        description="API for accessing Belarusian population data, indicators, age/urban breakdowns, forecasts, and chat",
+        version="2.2.0",
+        lifespan=chat_lifespan if use_chat else None,
     )
 
     raw_origins = os.environ.get("CORS_ORIGINS", "*").strip()
@@ -153,6 +167,9 @@ def create_app(db_instance: Optional[DemographyDatabase] = None) -> FastAPI:
     db = db_instance or DemographyDatabase()
     application.state.db = db
 
+    if use_chat and chat_router is not None:
+        application.include_router(chat_router)
+
     def _resolve_model(year: int, model: Optional[str]) -> Optional[str]:
         max_hist = db.get_max_historical_year()
         if year <= max_hist:
@@ -161,7 +178,7 @@ def create_app(db_instance: Optional[DemographyDatabase] = None) -> FastAPI:
 
     @application.get("/")
     async def root():
-        return {"message": "Demography API is running", "version": "2.1.0"}
+        return {"message": "Demography API is running", "version": "2.2.0"}
 
     @application.get("/metadata/", response_model=MetadataResponse)
     async def get_metadata():
@@ -406,6 +423,115 @@ def create_app(db_instance: Optional[DemographyDatabase] = None) -> FastAPI:
             media_type="text/csv; charset=utf-8",
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
+
+    # Additional Belstat indicators (births, deaths, migration, marriages, divorces, density)
+    @application.get("/indicators/")
+    async def get_indicators():
+        return {
+            "indicators": [
+                {"code": code, "key": key, "name_ru": name_ru, "name_en": name_en}
+                for code, (key, name_ru, name_en) in INDICATORS.items()
+            ]
+        }
+
+    @application.get("/indicators/{indicator_code}/")
+    async def get_indicator_by_year(
+        indicator_code: str,
+        year: int = Query(..., description="Year to query"),
+        model: str = Query(
+            "historical", description="'historical', 'prophet', 'linear' or 'exponential'"
+        ),
+    ):
+        if indicator_code not in INDICATORS:
+            raise HTTPException(status_code=404, detail=f"Unknown indicator {indicator_code}")
+        try:
+            rows = db.get_indicator_by_year(indicator_code, year, model)
+            if not rows and model != "historical":
+                rows = db.get_indicator_by_year(indicator_code, year, "historical")
+            if not rows:
+                raise HTTPException(
+                    status_code=404,
+                    detail=(
+                        f"No data for indicator {indicator_code} in year {year}. "
+                        f"Historical years: {db.get_indicator_years(indicator_code)}"
+                    ),
+                )
+            return [IndicatorRecord.from_row(row).to_dict() for row in rows]
+        except HTTPException:
+            raise
+        except Exception as exc:
+            logger.exception("Failed to fetch indicator %s", indicator_code)
+            raise HTTPException(status_code=500, detail="Internal server error") from exc
+
+    @application.get("/indicators/{indicator_code}/table/")
+    async def get_indicator_table(
+        indicator_code: str,
+        year: int = Query(..., description="Year to query"),
+        model: str = Query(
+            "historical", description="'historical', 'prophet', 'linear' or 'exponential'"
+        ),
+        sort_by: str = Query("name_ru", description="'id', 'name_ru', 'name_en' or 'value'"),
+        sorting_direction: str = Query("asc", description="'asc' or 'desc'"),
+    ):
+        if indicator_code not in INDICATORS:
+            raise HTTPException(status_code=404, detail=f"Unknown indicator {indicator_code}")
+        try:
+            rows = db.get_indicator_table(
+                indicator_code, year, model, sort_by, sorting_direction
+            )
+            if not rows and model != "historical":
+                rows = db.get_indicator_table(
+                    indicator_code, year, "historical", sort_by, sorting_direction
+                )
+            if not rows:
+                raise HTTPException(
+                    status_code=404,
+                    detail=(
+                        f"No data for indicator {indicator_code} in year {year}. "
+                        f"Historical years: {db.get_indicator_years(indicator_code)}"
+                    ),
+                )
+            return [
+                {
+                    "id": r[0],
+                    "name_ru": (r[1] or "").replace('"', ""),
+                    "name_en": (r[2] or "").replace('"', ""),
+                    "value": r[3],
+                    "unit": r[4],
+                }
+                for r in rows
+            ]
+        except HTTPException:
+            raise
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            logger.exception("Failed to fetch indicator table %s", indicator_code)
+            raise HTTPException(status_code=500, detail="Internal server error") from exc
+
+    @application.get("/indicators/{indicator_code}/series/")
+    async def get_indicator_series(
+        indicator_code: str,
+        territory_id: int = Query(..., description="Territory ID"),
+        model: str = Query(
+            "historical", description="'historical', 'prophet', 'linear' or 'exponential'"
+        ),
+    ):
+        if indicator_code not in INDICATORS:
+            raise HTTPException(status_code=404, detail=f"Unknown indicator {indicator_code}")
+        try:
+            rows = db.get_indicator_series(indicator_code, territory_id, model)
+            if not rows:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"No data for indicator {indicator_code} and territory {territory_id}",
+                )
+            return [IndicatorRecord.from_row(row).to_dict() for row in rows]
+        except HTTPException:
+            raise
+        except Exception as exc:
+            logger.exception("Failed to fetch indicator series %s", indicator_code)
+            raise HTTPException(status_code=500, detail="Internal server error") from exc
 
     return application
 

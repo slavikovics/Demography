@@ -1,168 +1,97 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { MapContainer, TileLayer, useMap } from "react-leaflet";
-import "leaflet/dist/leaflet.css";
-import { fetchMapSummary } from "./api/demographyApi";
-import CountryOverview from "./CountryOverview";
-import DistrictDetailsPanel from "./DistrictDetailsPanel";
-import DistrictLayer from "./DistrictLayer";
-import MapLegend from "./MapLegend";
-import { getFeatureAreaKm2, getFeatureCentroid } from "./utils/geoUtils";
+import { useMemo, useState } from 'react';
+import { MapContainer, TileLayer, ZoomControl } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
+import DistrictLayer from './DistrictLayer';
+import DistrictPanel from './DistrictPanel';
+import CountryCard from './CountryCard';
+import IndicatorLegend from './IndicatorLegend';
+import { POPULATION } from './config';
+import { useIndicatorValues } from './hooks';
+import { buildColorScale, indicatorName, isSigned } from './indicators';
+import './Map.css';
 
-function MapFocusController({ feature }) {
-  const map = useMap();
-  useEffect(() => {
-    if (!feature) return;
-    const center = getFeatureCentroid(feature);
-    if (center) {
-      map.flyTo(center, Math.max(map.getZoom(), 8), { duration: 0.6 });
-    }
-  }, [feature, map]);
-  return null;
-}
+// Границы Беларуси: карта сразу показывает страну целиком в любом размере окна
+const BELARUS_BOUNDS = [[51.2, 23.1], [56.2, 32.8]];
 
 export default function BelarusDistrictMap({
-  geoJson,
-  year,
-  maxHistoricalYear,
-  countryId,
-  language,
-  selectedModel,
-  selectedRegionId,
-  onSelectRegion,
-  metric,
-  onMetricChange,
+  t, geoJson, year, model, language, indicators, indicator, source,
 }) {
-  const [summaryMap, setSummaryMap] = useState({});
-  const [compareIds, setCompareIds] = useState([]);
+  const [selectedFeature, setSelectedFeature] = useState(null);
 
-  const featureById = useMemo(() => {
-    const map = {};
-    (geoJson?.features || []).forEach((ft) => {
-      const rid = ft?.properties?.regionId;
-      if (rid) map[rid] = ft;
-    });
-    return map;
-  }, [geoJson]);
+  const indicatorMode = indicator !== POPULATION;
+  const indicatorMeta = indicators.find((item) => item.code === indicator);
+  const data = useIndicatorValues(indicatorMode ? indicator : null, year, model);
+  const signed = isSigned(indicator);
 
-  const areaMap = useMemo(() => {
-    const map = {};
-    (geoJson?.features || []).forEach((ft) => {
-      const rid = ft?.properties?.regionId;
-      if (rid) map[rid] = getFeatureAreaKm2(ft);
-    });
-    return map;
-  }, [geoJson]);
+  const regionIds = useMemo(
+    () => geoJson.features.map((feature) => feature.properties.regionId).filter(Boolean),
+    [geoJson]
+  );
 
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      fetchMapSummary(year, selectedModel, "district", controller.signal)
-        .then((rows) => {
-          const map = {};
-          rows.forEach((row) => {
-            map[row.id] = row;
-          });
-          setSummaryMap(map);
-        })
-        .catch((err) => {
-          if (err.name !== "AbortError") {
-            console.error("Failed to fetch map summary:", err);
-          }
-        });
-    }, 80);
+  const colorScale = useMemo(
+    () => buildColorScale(data.values, signed, regionIds),
+    [data.values, signed, regionIds]
+  );
 
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [year, selectedModel]);
+  const indicatorInfo = indicatorMode && indicatorMeta ? {
+    code: indicator,
+    name: indicatorName(indicatorMeta, language),
+    unit: data.unit,
+    values: data.values,
+    noData: data.noData || Boolean(data.error),
+    signed,
+  } : null;
 
-  const selectedFeature = selectedRegionId ? featureById[selectedRegionId] || null : null;
-
-  const handleFeatureSelect = (feature) => {
-    const rid = feature?.properties?.regionId || null;
-    onSelectRegion(rid);
-  };
-
-  const handleToggleCompare = (regionId) => {
-    setCompareIds((prev) => {
-      if (prev.includes(regionId)) {
-        return prev.filter((id) => id !== regionId);
-      }
-      if (prev.length >= 4) {
-        return [...prev.slice(1), regionId];
-      }
-      return [...prev, regionId];
-    });
-  };
-
-  const handleClosePanel = () => {
-    onSelectRegion(null);
-    setCompareIds([]);
-  };
+  const selectedId = selectedFeature?.properties.regionId ?? null;
+  const layerKey = [indicator, year, model, language, selectedId, data.loading ? 'loading' : 'ready'].join('|');
 
   return (
-    <div style={{ position: "relative", width: "100%", height: "100%" }}>
+    <div className={`map-stage${selectedFeature ? ' map-stage--panel' : ''}`}>
       <MapContainer
-        center={[53.6, 28.0]}
-        zoom={7}
-        style={{
-          width: "100%",
-          height: "100%",
-          position: "absolute",
-          top: 0,
-          left: 0,
-        }}
-        zoomControl={true}
-        attributionControl={true}
+        bounds={BELARUS_BOUNDS}
+        boundsOptions={{ padding: [24, 24] }}
+        minZoom={5}
+        maxBounds={[[48.5, 18], [59, 38]]}
+        zoomSnap={0.25}
+        zoomControl={false}
+        attributionControl={false}
+        className="map-canvas"
       >
-        <TileLayer
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          attribution="&copy; OpenStreetMap contributors"
-        />
-
+        <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+        <ZoomControl position="bottomright" />
         <DistrictLayer
           geoJson={geoJson}
-          summaryMap={summaryMap}
-          areaMap={areaMap}
-          metric={metric}
           language={language}
-          selectedRegionId={selectedRegionId}
-          compareIds={compareIds}
-          onFeatureSelect={handleFeatureSelect}
+          selectedId={selectedId}
+          onFeatureSelect={setSelectedFeature}
+          layerKey={layerKey}
+          {...(indicatorMode ? {
+            colorOf: colorScale.colorOf,
+            values: data.values,
+            noData: indicatorInfo?.noData,
+            unit: data.unit,
+          } : {})}
         />
-
-        <MapFocusController feature={selectedFeature} />
       </MapContainer>
 
-      <CountryOverview
-        year={year}
-        maxHistoricalYear={maxHistoricalYear}
-        countryId={countryId}
-        language={language}
-        selectedModel={selectedModel}
-      />
+      <div className="map-overlay map-overlay--left">
+        <CountryCard t={t} language={language} year={year} model={model}
+                     indicatorInfo={indicatorInfo} source={source} />
+        {indicatorInfo && !data.loading && (
+          <IndicatorLegend t={t} language={language} name={indicatorInfo.name} unit={indicatorInfo.unit}
+                           buckets={colorScale.buckets} noData={indicatorInfo.noData} year={year} signed={signed} />
+        )}
+      </div>
 
-      <MapLegend
-        metric={metric}
-        onMetricChange={onMetricChange}
-        language={language}
-      />
-
-      <DistrictDetailsPanel
-        selectedFeature={selectedFeature}
-        summaryRecord={selectedRegionId ? summaryMap[selectedRegionId] : null}
-        areaKm2={selectedRegionId ? areaMap[selectedRegionId] || 0 : 0}
-        year={year}
-        maxHistoricalYear={maxHistoricalYear}
-        selectedModel={selectedModel}
-        language={language}
-        compareIds={compareIds}
-        compareRecordsMap={summaryMap}
-        onToggleCompare={handleToggleCompare}
-        onClearCompare={() => setCompareIds([])}
-        onClose={handleClosePanel}
-      />
+      {selectedFeature ? (
+        <div className="map-overlay map-overlay--right">
+          <DistrictPanel t={t} language={language} feature={selectedFeature} year={year} model={model}
+                         indicatorInfo={indicatorInfo} regionIds={regionIds} source={source}
+                         onClose={() => setSelectedFeature(null)} />
+        </div>
+      ) : (
+        <div className="map-hint" role="note">{t('panel.hint')}</div>
+      )}
     </div>
   );
 }

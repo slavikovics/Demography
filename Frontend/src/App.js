@@ -1,159 +1,132 @@
-import "./App.css";
-import "./Scrollbars.css";
-import React, { useEffect, useState } from "react";
-import { fetchMetadata } from "./api/demographyApi";
-import belarusGeoJson from "./belarus-districts.json";
-import BelarusDistrictTable from "./BelarusDistrictTable";
-import Header from "./Header";
-import BelarusDistrictMap from "./Map";
-import YearSlider from "./YearSlider";
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import './App.css';
+import Header from './Header';
+import BelarusDistrictMap from './Map';
+import BelarusDistrictTable from './BelarusDistrictTable';
+import YearSlider from './YearSlider';
+import { useChat } from './useChat';
+import belarusGeoJson from './belarus-districts.json';
+import { LANGUAGES, createT } from './i18n';
+import { apiUrl, MAX_YEAR, MIN_YEAR, MODELS, POPULATION, lastHistoricalYear } from './config';
+import { useFetchJson, useIndicators, usePersistentState } from './hooks';
 
-function readInitialParam(key, fallback) {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    return params.get(key) || fallback;
-  } catch {
-    return fallback;
-  }
-}
+// страница чата подгружается при первом открытии: markdown-библиотеки не нужны карте и таблице
+const ChatPage = lazy(() => import('./Chat'));
+
+const TABS = ['map', 'table', 'chat'];
+
+// Сохранённое значение могло устареть (например, после обновления списка моделей)
+const pick = (value, allowed, fallback) => (allowed.includes(value) ? value : fallback);
 
 function App() {
-  const [metadata, setMetadata] = useState({
-    min_year: 2010,
-    max_historical_year: 2024,
-    max_year: 2034,
-    forecast_models: ["prophet", "linear", "exponential"],
-    country_id: 699961,
-    regions: [],
-    model_metrics: [],
-  });
+  const [storedLanguage, setLanguage] = usePersistentState('demography.language', 'russian');
+  const [storedModel, setModel] = usePersistentState('demography.model', 'prophet');
+  const [storedIndicator, setIndicator] = usePersistentState('demography.indicator', POPULATION);
+  const [storedTab, setTab] = usePersistentState('demography.tab', 'map');
+  const [year, setYear] = useState(2025);
 
-  const [year, setYear] = useState(() => {
-    const parsed = parseInt(readInitialParam("year", "2024"), 10);
-    return Number.isNaN(parsed) ? 2024 : parsed;
-  });
-  const [selectedLanguage, setSelectedLanguage] = useState(() =>
-    readInitialParam("lang", "russian")
-  );
-  const [selectedModel, setSelectedModel] = useState(() =>
-    readInitialParam("model", "prophet")
-  );
-  const [selectedTab, setSelectedTab] = useState(() =>
-    readInitialParam("tab", "map")
-  );
-  const [tableMode, setTableMode] = useState("all"); // 'total', 'gender', 'all'
-  const [mapMetric, setMapMetric] = useState(() =>
-    readInitialParam("metric", "people")
-  );
-  const [selectedRegionId, setSelectedRegionId] = useState(() => {
-    const raw = readInitialParam("region", "");
-    const parsed = parseInt(raw, 10);
-    return Number.isNaN(parsed) ? null : parsed;
-  });
+  const indicators = useIndicators();
+  const metadata = useFetchJson(`${apiUrl}/metadata/`);
+  const minYear = metadata.data?.min_year ?? MIN_YEAR;
+  const maxYear = metadata.data?.max_year ?? MAX_YEAR;
+  const availableModels = metadata.data?.forecast_models?.length
+    ? metadata.data.forecast_models
+    : MODELS;
+
+  const language = pick(storedLanguage, LANGUAGES.map((item) => item.value), 'russian');
+  const model = pick(storedModel, availableModels, availableModels[0] || 'prophet');
+  const tab = pick(storedTab, TABS, 'map');
 
   useEffect(() => {
-    const controller = new AbortController();
-    fetchMetadata(controller.signal)
-      .then((data) => {
-        setMetadata(data);
-        setYear((prev) =>
-          Math.min(data.max_year, Math.max(data.min_year, prev))
-        );
-        if (data.forecast_models && data.forecast_models.length > 0) {
-          setSelectedModel((prev) =>
-            data.forecast_models.includes(prev) ? prev : data.forecast_models[0]
-          );
-        }
-      })
-      .catch((err) => {
-        if (err.name !== "AbortError") {
-          console.error("Failed to fetch metadata:", err);
-        }
-      });
-    return () => controller.abort();
-  }, []);
-
-  useEffect(() => {
-    try {
-      const params = new URLSearchParams();
-      params.set("tab", selectedTab);
-      params.set("year", String(year));
-      params.set("model", selectedModel);
-      params.set("lang", selectedLanguage);
-      if (selectedTab === "map" && mapMetric !== "people") {
-        params.set("metric", mapMetric);
-      }
-      if (selectedRegionId) {
-        params.set("region", String(selectedRegionId));
-      }
-      const nextUrl = `${window.location.pathname}?${params.toString()}`;
-      window.history.replaceState(null, "", nextUrl);
-    } catch {
-      // Ignore history API restrictions in non-browser test environments
+    if (metadata.data?.max_historical_year) {
+      setYear((prev) => Math.min(maxYear, Math.max(minYear, prev)));
     }
-  }, [selectedTab, year, selectedModel, selectedLanguage, mapMetric, selectedRegionId]);
+  }, [metadata.data, minYear, maxYear]);
 
-  const handleLanguageChange = (event) => setSelectedLanguage(event.target.value);
-  const handleModelChange = (event) => setSelectedModel(event.target.value);
-  const handleTabChange = (event) => setSelectedTab(event.target.value);
-  const handleTableModeChange = (mode) => setTableMode(mode);
+  // пока список показателей не загружен, сохранённый выбор принимается как есть
+  const indicator = indicators.length === 0 || storedIndicator === POPULATION
+    || indicators.some((item) => item.code === storedIndicator)
+    ? storedIndicator
+    : POPULATION;
 
-  const handleSelectTerritoryFromTable = (territoryId) => {
-    setSelectedRegionId(territoryId);
-    setSelectedTab("map");
+  const t = useMemo(() => createT(language), [language]);
+
+  // состояние чата живёт здесь: ответ продолжает приходить, даже если переключиться на другую вкладку
+  const chat = useChat({ language, t });
+
+  useEffect(() => {
+    document.documentElement.lang = language === 'english' ? 'en' : 'ru';
+    document.title = t('app.title');
+  }, [language, t]);
+
+  // что показывается в выбранном году: данные Белстата или прогноз модели
+  const lastYear = indicator === POPULATION && metadata.data?.max_historical_year
+    ? metadata.data.max_historical_year
+    : lastHistoricalYear(indicator);
+  const isForecast = year > lastYear;
+  const source = {
+    isForecast,
+    label: isForecast ? t('source.forecast') : t('source.historical'),
   };
 
-  const isHistoricalYear = year <= metadata.max_historical_year;
-
   return (
-    <div className="App">
+    <div className="app">
       <Header
-        selectedLanguage={selectedLanguage}
-        onLanguageChange={handleLanguageChange}
-        selectedModel={selectedModel}
-        onModelChange={handleModelChange}
-        availableModels={metadata.forecast_models}
-        isHistoricalYear={isHistoricalYear}
-        selectedTab={selectedTab}
-        onTabChange={handleTabChange}
+        t={t}
+        language={language}
+        onLanguageChange={setLanguage}
+        model={model}
+        onModelChange={setModel}
+        tab={tab}
+        onTabChange={setTab}
+        indicators={indicators}
+        indicator={indicator}
+        onIndicatorChange={setIndicator}
       />
-      <div className="map-container">
-        {selectedTab === "map" ? (
+
+      <main className="app-main">
+        {tab === 'map' && (
           <BelarusDistrictMap
+            t={t}
             geoJson={belarusGeoJson}
             year={year}
-            maxHistoricalYear={metadata.max_historical_year}
-            countryId={metadata.country_id}
-            selectedModel={selectedModel}
-            language={selectedLanguage}
-            selectedRegionId={selectedRegionId}
-            onSelectRegion={setSelectedRegionId}
-            metric={mapMetric}
-            onMetricChange={setMapMetric}
-          />
-        ) : (
-          <BelarusDistrictTable
-            mode={tableMode}
-            onModeChange={handleTableModeChange}
-            selectedLanguage={selectedLanguage}
-            year={year}
-            maxHistoricalYear={metadata.max_historical_year}
-            selectedModel={selectedModel}
-            regions={metadata.regions}
-            onSelectTerritory={handleSelectTerritoryFromTable}
+            model={model}
+            language={language}
+            indicators={indicators}
+            indicator={indicator}
+            source={source}
           />
         )}
-      </div>
-      <footer className="year-slider-footer">
-        <YearSlider
-          year={year}
-          onYearChange={setYear}
-          minYear={metadata.min_year}
-          maxHistoricalYear={metadata.max_historical_year}
-          maxYear={metadata.max_year}
-          language={selectedLanguage}
-        />
-      </footer>
+        {tab === 'table' && (
+          <BelarusDistrictTable
+            t={t}
+            language={language}
+            year={year}
+            model={model}
+            indicators={indicators}
+            indicator={indicator}
+          />
+        )}
+        {tab === 'chat' && (
+          <Suspense fallback={<div className="page-loading" role="status">{t('common.loading')}</div>}>
+            <ChatPage t={t} language={language} indicators={indicators} chat={chat} />
+          </Suspense>
+        )}
+      </main>
+
+      {tab !== 'chat' && (
+        <footer className="app-footer">
+          <YearSlider
+            t={t}
+            year={year}
+            onYearChange={setYear}
+            lastHistoricalYear={lastYear}
+            minYear={minYear}
+            maxYear={maxYear}
+            sourceLabel={source.label}
+          />
+        </footer>
+      )}
     </div>
   );
 }

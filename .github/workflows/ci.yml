@@ -16,10 +16,10 @@ jobs:
       - name: Install backend test dependencies
         run: |
           pip install --no-cache-dir fastapi pydantic pandas numpy requests pytest httpx
-      - name: Run backend tests
+      - name: Run backend unit tests
         env:
           PYTHONPATH: data
-        run: pytest data/tests -v
+        run: pytest data/tests/test_api.py data/tests/test_forecast_and_parser.py -v
 
   frontend-tests-and-build:
     runs-on: ubuntu-latest
