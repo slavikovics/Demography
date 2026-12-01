@@ -4,3 +4,4 @@
 __pycache__/
 *.pyc
 data/belstat_probe/
+data/belstat_full/
