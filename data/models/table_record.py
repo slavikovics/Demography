@@ -17,6 +17,14 @@ class TableRecord(BaseModel):
     female_share: Optional[float] = None
     growth: Optional[int] = None
     growth_pct: Optional[float] = None
+    urban_people: Optional[int] = None
+    rural_people: Optional[int] = None
+    urban_share: Optional[float] = None
+    under_working: Optional[int] = None
+    working_age: Optional[int] = None
+    over_working: Optional[int] = None
+    over_working_share: Optional[float] = None
+    dependency_ratio: Optional[float] = None
 
     @field_validator("name_ru", "name_en", mode="before")
     @classmethod

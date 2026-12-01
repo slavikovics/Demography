@@ -106,6 +106,9 @@ class DemographyDatabase:
                     "CREATE INDEX IF NOT EXISTS idx_population_model ON population(model)"
                 )
                 cursor.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_population_slice ON population(year, model, age_group, type_of_area, gender)"
+                )
+                cursor.execute(
                     "CREATE INDEX IF NOT EXISTS idx_territories_parent ON territories(parent_id)"
                 )
                 conn.commit()
@@ -196,6 +199,16 @@ class DemographyDatabase:
 
     def get_map_summary(self, year: int, model: str, level: str = "district"):
         return self.population_repo.get_map_summary(year, model, level=level)
+
+    def get_territory_demographics(
+        self, territory_id: int, year: int, area_type: str = "By all types"
+    ):
+        return self.population_repo.get_territory_demographics(
+            territory_id=territory_id, year=year, area_type=area_type
+        )
+
+    def get_urban_rural_timeseries(self, territory_id: int):
+        return self.population_repo.get_urban_rural_timeseries(territory_id=territory_id)
 
     def save_model_metrics(self, metrics_rows):
         return self.population_repo.save_model_metrics(metrics_rows)

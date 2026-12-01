@@ -2,7 +2,7 @@ import csv
 import io
 import logging
 import os
-from typing import Dict, List, Optional
+from typing import List, Optional
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -30,6 +30,52 @@ class TimeSeriesPoint(BaseModel):
     people_upper: Optional[int] = None
 
 
+class UrbanRuralPoint(BaseModel):
+    year: int
+    total: int
+    urban: int
+    rural: int
+    urban_share: Optional[float] = None
+
+
+class AgeCohort(BaseModel):
+    age_group: str
+    label: str
+    males: int
+    females: int
+    total: int
+
+
+class WorkingGroupsSummary(BaseModel):
+    under_working: int
+    working_age: int
+    over_working: int
+    under_working_pct: Optional[float] = None
+    working_age_pct: Optional[float] = None
+    over_working_pct: Optional[float] = None
+    dependency_ratio: Optional[float] = None
+
+
+class UrbanRuralSummary(BaseModel):
+    total: int
+    urban: int
+    rural: int
+    urban_share: Optional[float] = None
+    rural_share: Optional[float] = None
+
+
+class DemographicsResponse(BaseModel):
+    territory_id: int
+    requested_year: int
+    effective_year: int
+    area_type: str
+    available_area_types: List[str]
+    available_years: List[int]
+    age_pyramid: List[AgeCohort]
+    working_groups: Optional[WorkingGroupsSummary] = None
+    urban_rural: Optional[UrbanRuralSummary] = None
+
+
 class RegionSummary(BaseModel):
     id: int
     name_ru: Optional[str] = None
@@ -53,6 +99,8 @@ class MetadataResponse(BaseModel):
     country_id: int
     regions: List[RegionSummary]
     model_metrics: List[ModelMetric]
+    has_age_data: bool = False
+    has_urban_rural_data: bool = False
 
 
 class TerritoriesResponse(BaseModel):
@@ -82,8 +130,8 @@ class InterestingDataResponse(BaseModel):
 def create_app(db_instance: Optional[DemographyDatabase] = None) -> FastAPI:
     application = FastAPI(
         title="Demography API",
-        description="API for accessing Belarusian population data and forecasts",
-        version="2.0.0",
+        description="API for accessing Belarusian population data, age/urban breakdowns, and forecasts",
+        version="2.1.0",
     )
 
     raw_origins = os.environ.get("CORS_ORIGINS", "*").strip()
@@ -113,7 +161,7 @@ def create_app(db_instance: Optional[DemographyDatabase] = None) -> FastAPI:
 
     @application.get("/")
     async def root():
-        return {"message": "Demography API is running", "version": "2.0.0"}
+        return {"message": "Demography API is running", "version": "2.1.0"}
 
     @application.get("/metadata/", response_model=MetadataResponse)
     async def get_metadata():
@@ -179,6 +227,39 @@ def create_app(db_instance: Optional[DemographyDatabase] = None) -> FastAPI:
             raise
         except Exception as exc:
             logger.exception("Failed to fetch timeseries for territory %s", territory_id)
+            raise HTTPException(status_code=500, detail="Internal server error") from exc
+
+    @application.get("/population/demographics/", response_model=DemographicsResponse)
+    async def get_territory_demographics(
+        territory_id: int = Query(..., description="Territory ID"),
+        year: int = Query(..., description="Year to inspect"),
+        area_type: str = Query(
+            "By all types",
+            description="Area type: 'By all types', 'Urban area', 'Rural area'",
+        ),
+    ):
+        try:
+            return db.get_territory_demographics(
+                territory_id=territory_id, year=year, area_type=area_type
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            logger.exception("Failed to fetch demographics for territory %s", territory_id)
+            raise HTTPException(status_code=500, detail="Internal server error") from exc
+
+    @application.get(
+        "/population/urban_rural_timeseries/", response_model=List[UrbanRuralPoint]
+    )
+    async def get_urban_rural_timeseries(
+        territory_id: int = Query(..., description="Territory ID"),
+    ):
+        try:
+            return db.get_urban_rural_timeseries(territory_id=territory_id)
+        except Exception as exc:
+            logger.exception(
+                "Failed to fetch urban/rural timeseries for territory %s", territory_id
+            )
             raise HTTPException(status_code=500, detail="Internal server error") from exc
 
     @application.get("/population/models/")
@@ -305,6 +386,14 @@ def create_app(db_instance: Optional[DemographyDatabase] = None) -> FastAPI:
             "female_share",
             "growth",
             "growth_pct",
+            "urban_people",
+            "rural_people",
+            "urban_share",
+            "under_working",
+            "working_age",
+            "over_working",
+            "over_working_share",
+            "dependency_ratio",
         ]
         writer = csv.DictWriter(output, fieldnames=fieldnames)
         writer.writeheader()

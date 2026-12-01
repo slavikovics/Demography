@@ -195,3 +195,53 @@ def test_csv_export_and_search(client):
 def test_export_to_csv_whitelists_table_names(test_db, tmp_path):
     with pytest.raises(ValueError):
         test_db.export_to_csv("territories; DROP TABLE population", str(tmp_path / "out.csv"))
+
+
+def test_demographics_pyramid_working_groups_and_urban_rural(test_db):
+    # Populate age cohorts, working-age groups, and urban/rural for Zhlobin (919130) in 2024
+    extra = [
+        PopulationRecord(territory_id=919130, gender="Total", people=72000, year=2024, age_group="By all age", type_of_area="Urban area", model="historical"),
+        PopulationRecord(territory_id=919130, gender="Total", people=27640, year=2024, age_group="By all age", type_of_area="Rural area", model="historical"),
+        PopulationRecord(territory_id=919130, gender="Total", people=18000, year=2024, age_group="under working age", type_of_area="By all types", model="historical"),
+        PopulationRecord(territory_id=919130, gender="Total", people=58000, year=2024, age_group="working age", type_of_area="By all types", model="historical"),
+        PopulationRecord(territory_id=919130, gender="Total", people=23640, year=2024, age_group="over working age", type_of_area="By all types", model="historical"),
+        PopulationRecord(territory_id=919130, gender="Males", people=2400, year=2024, age_group="0 to 4 years of age", type_of_area="By all types", model="historical"),
+        PopulationRecord(territory_id=919130, gender="Females", people=2300, year=2024, age_group="0 to 4 years of age", type_of_area="By all types", model="historical"),
+        PopulationRecord(territory_id=919130, gender="Total", people=4700, year=2024, age_group="0 to 4 years of age", type_of_area="By all types", model="historical"),
+        PopulationRecord(territory_id=919130, gender="Males", people=1200, year=2024, age_group="80 and over", type_of_area="By all types", model="historical"),
+        PopulationRecord(territory_id=919130, gender="Females", people=3100, year=2024, age_group="80 and over", type_of_area="By all types", model="historical"),
+        PopulationRecord(territory_id=919130, gender="Total", people=4300, year=2024, age_group="80 and over", type_of_area="By all types", model="historical"),
+    ]
+    test_db.insert_population_records(extra)
+    client = TestClient(create_app(db_instance=test_db))
+
+    meta = client.get("/metadata/").json()
+    assert meta["has_age_data"] is True
+    assert meta["has_urban_rural_data"] is True
+
+    # Demographics for 2024 and forecast-year fallback (2030 -> 2024)
+    r = client.get("/population/demographics/?territory_id=919130&year=2030")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["effective_year"] == 2024
+    assert len(body["age_pyramid"]) == 2
+    assert body["age_pyramid"][0]["label"] == "0–4"
+    assert body["age_pyramid"][1]["label"] == "80+"
+    assert body["working_groups"]["dependency_ratio"] == round(((18000 + 23640) / 58000) * 100.0, 1)
+    assert body["urban_rural"]["urban"] == 72000
+    assert body["urban_rural"]["rural"] == 27640
+
+    # Urban/rural timeseries
+    ur = client.get("/population/urban_rural_timeseries/?territory_id=919130")
+    assert ur.status_code == 200
+    assert len(ur.json()) == 1
+    assert ur.json()[0]["year"] == 2024
+
+    # Map summary must NOT double-count age/urban rows into total population, and must expose shares
+    summary = client.get("/map/summary/?year=2024&level=district").json()
+    zhlobin = [row for row in summary if row["id"] == 919130][0]
+    assert zhlobin["people"] == 99640
+    assert zhlobin["urban_people"] == 72000
+    assert zhlobin["urban_share"] == round((72000 / 99640) * 100.0, 2)
+    assert zhlobin["dependency_ratio"] == round(((18000 + 23640) / 58000) * 100.0, 1)
+

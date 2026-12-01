@@ -66,13 +66,16 @@ def insert_regional_city_to_district(
         )
         city_record = index.get(key)
         if city_record is None:
-            logger.warning(
-                "Missing city record %s for district %s (year=%s, gender=%s)",
-                city_id,
-                district_id,
-                district_record.year,
-                district_record.gender,
-            )
+            if district_record.type_of_area != "Rural area":
+                logger.warning(
+                    "Missing city record %s for district %s (year=%s, gender=%s, age=%s, area=%s)",
+                    city_id,
+                    district_id,
+                    district_record.year,
+                    district_record.gender,
+                    district_record.age_group,
+                    district_record.type_of_area,
+                )
             continue
 
         district_record.people += city_record.people

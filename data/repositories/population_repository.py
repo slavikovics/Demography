@@ -11,6 +11,37 @@ from repositories.territory_repository import (
 logger = logging.getLogger(__name__)
 
 DEFAULT_MAX_HISTORICAL_YEAR = 2024
+ALL_AGE = "By all age"
+ALL_AREA = "By all types"
+URBAN_AREA = "Urban area"
+RURAL_AREA = "Rural area"
+
+UNDER_WORKING = "under working age"
+WORKING_AGE = "working age"
+OVER_WORKING = "over working age"
+
+ALLOWED_AREA_TYPES = frozenset({ALL_AREA, URBAN_AREA, RURAL_AREA})
+
+FIVE_YEAR_COHORTS: List[Tuple[str, str]] = [
+    ("0 to 4 years of age", "0–4"),
+    ("5 to 9 years of age", "5–9"),
+    ("10 to 14 years of age", "10–14"),
+    ("15 to 19 years of age", "15–19"),
+    ("20 to 24 years of age", "20–24"),
+    ("25 to 29 years of age", "25–29"),
+    ("30 to 34 years of age", "30–34"),
+    ("35 to 39 years of age", "35–39"),
+    ("40 to 44 years of age", "40–44"),
+    ("45 to 49 years of age", "45–49"),
+    ("50 to 54 years of age", "50–54"),
+    ("55 to 59 years of age", "55–59"),
+    ("60 to 64 years of age", "60–64"),
+    ("65 to 69 years of age", "65–69"),
+    ("70 to 74 years of age", "70–74"),
+    ("75 to 79 years of age", "75–79"),
+    ("80 and over", "80+"),
+]
+
 ALLOWED_SORT_COLUMNS = {
     "id": "territory_id",
     "territory_id": "territory_id",
@@ -22,6 +53,14 @@ ALLOWED_SORT_COLUMNS = {
     "female_share": "female_share",
     "growth": "growth",
     "growth_pct": "growth_pct",
+    "urban_people": "urban_people",
+    "rural_people": "rural_people",
+    "urban_share": "urban_share",
+    "under_working": "under_working",
+    "working_age": "working_age",
+    "over_working": "over_working",
+    "over_working_share": "over_working_share",
+    "dependency_ratio": "dependency_ratio",
 }
 ALLOWED_DIRECTIONS = frozenset({"ASC", "DESC"})
 ALLOWED_LEVELS = frozenset({"district", "region", "all"})
@@ -50,7 +89,14 @@ class PopulationRepository:
         with self._connect() as conn:
             cursor = conn.cursor()
             row = cursor.execute(
-                "SELECT MAX(year) FROM population WHERE model = 'historical'"
+                """
+                SELECT MAX(year)
+                FROM population
+                WHERE model = 'historical'
+                  AND age_group = ?
+                  AND type_of_area = ?
+                """,
+                (ALL_AGE, ALL_AREA),
             ).fetchone()
             if row and row[0] is not None:
                 return int(row[0])
@@ -122,7 +168,6 @@ class PopulationRepository:
                 else "id, territory_id, gender, people, year, age_group, type_of_area, model"
             )
 
-            # Check if requested territory is a region (oblast) that must be aggregated from districts
             t_row = cursor.execute(
                 "SELECT parent_id FROM territories WHERE id = ?", (territory_id,)
             ).fetchone()
@@ -132,78 +177,67 @@ class PopulationRepository:
                     f"""
                     SELECT {cols}
                     FROM population
-                    WHERE territory_id = ? AND year = ? AND model = ?
+                    WHERE territory_id = ?
+                      AND year = ?
+                      AND model = ?
+                      AND age_group = ?
+                      AND type_of_area = ?
                     """,
-                    (territory_id, year, model),
+                    (territory_id, year, model, ALL_AGE, ALL_AREA),
                 )
             else:
                 cursor.execute(
                     f"""
                     SELECT {cols}
                     FROM population
-                    WHERE territory_id = ? AND year = ?
+                    WHERE territory_id = ?
+                      AND year = ?
+                      AND age_group = ?
+                      AND type_of_area = ?
                     """,
-                    (territory_id, year),
+                    (territory_id, year, ALL_AGE, ALL_AREA),
                 )
             results = cursor.fetchall()
 
-            # Aggregate oblast dynamically from its districts (excluding already-merged cities)
             if not results and t_row and t_row[0] == COUNTRY_ID and territory_id != MINSK_CITY_ID:
                 excluded = tuple(MERGED_REGIONAL_CITY_IDS)
                 placeholders = ",".join("?" for _ in excluded)
-                params: List = [territory_id, year]
+                params: List = [territory_id, year, ALL_AGE, ALL_AREA]
                 model_clause = ""
                 if model:
                     model_clause = " AND p.model = ?"
                     params.append(model)
                 params.extend(excluded)
 
-                if has_ci:
-                    cursor.execute(
-                        f"""
-                        SELECT
-                            0 AS id,
-                            ? AS territory_id,
-                            p.gender,
-                            SUM(p.people) AS people,
-                            p.year,
-                            p.age_group,
-                            p.type_of_area,
-                            p.model,
-                            SUM(p.people_lower) AS people_lower,
-                            SUM(p.people_upper) AS people_upper
-                        FROM population p
-                        JOIN territories t ON p.territory_id = t.id
-                        WHERE t.parent_id = ?
-                          AND p.year = ?
-                          {model_clause}
-                          AND p.territory_id NOT IN ({placeholders})
-                        GROUP BY p.gender, p.year, p.age_group, p.type_of_area, p.model
-                        """,
-                        [territory_id, *params],
-                    )
-                else:
-                    cursor.execute(
-                        f"""
-                        SELECT
-                            0 AS id,
-                            ? AS territory_id,
-                            p.gender,
-                            SUM(p.people) AS people,
-                            p.year,
-                            p.age_group,
-                            p.type_of_area,
-                            p.model
-                        FROM population p
-                        JOIN territories t ON p.territory_id = t.id
-                        WHERE t.parent_id = ?
-                          AND p.year = ?
-                          {model_clause}
-                          AND p.territory_id NOT IN ({placeholders})
-                        GROUP BY p.gender, p.year, p.age_group, p.type_of_area, p.model
-                        """,
-                        [territory_id, *params],
-                    )
+                ci_select = (
+                    ", SUM(p.people_lower) AS people_lower, SUM(p.people_upper) AS people_upper"
+                    if has_ci
+                    else ""
+                )
+                cursor.execute(
+                    f"""
+                    SELECT
+                        0 AS id,
+                        ? AS territory_id,
+                        p.gender,
+                        SUM(p.people) AS people,
+                        p.year,
+                        p.age_group,
+                        p.type_of_area,
+                        p.model
+                        {ci_select}
+                    FROM population p
+                    JOIN territories t ON p.territory_id = t.id
+                    WHERE t.parent_id = ?
+                      AND p.year = ?
+                      AND p.age_group = ?
+                      AND p.type_of_area = ?
+                      {model_clause}
+                      AND p.territory_id NOT IN ({placeholders})
+                    GROUP BY p.gender, p.year, p.age_group, p.type_of_area, p.model
+                    """,
+                    [territory_id, *params],
+                )
                 results = cursor.fetchall()
 
             return results
@@ -218,7 +252,9 @@ class PopulationRepository:
             cursor = conn.cursor()
             has_ci = self._has_confidence_columns(cursor)
             ci_select = (
-                ", people_lower, people_upper" if has_ci else ", NULL AS people_lower, NULL AS people_upper"
+                ", people_lower, people_upper"
+                if has_ci
+                else ", NULL AS people_lower, NULL AS people_upper"
             )
 
             t_row = cursor.execute(
@@ -230,18 +266,21 @@ class PopulationRepository:
                 and territory_id != MINSK_CITY_ID
             )
 
-            # Check if direct rows exist
             direct_count = cursor.execute(
-                "SELECT COUNT(1) FROM population WHERE territory_id = ?",
-                (territory_id,),
+                """
+                SELECT COUNT(1)
+                FROM population
+                WHERE territory_id = ? AND age_group = ? AND type_of_area = ?
+                """,
+                (territory_id, ALL_AGE, ALL_AREA),
             ).fetchone()[0]
 
             params: List = []
             filters: List[str] = []
 
             if direct_count > 0 or not is_oblast:
-                filters.append("territory_id = ?")
-                params.append(territory_id)
+                filters.extend(["territory_id = ?", "age_group = ?", "type_of_area = ?"])
+                params.extend([territory_id, ALL_AGE, ALL_AREA])
                 if gender:
                     filters.append("gender = ?")
                     params.append(gender)
@@ -262,10 +301,15 @@ class PopulationRepository:
             else:
                 excluded = tuple(MERGED_REGIONAL_CITY_IDS)
                 placeholders = ",".join("?" for _ in excluded)
-                params.append(territory_id)
-                filters.append("t.parent_id = ?")
-                filters.append(f"p.territory_id NOT IN ({placeholders})")
-                params.extend(excluded)
+                filters.extend(
+                    [
+                        "t.parent_id = ?",
+                        "p.age_group = ?",
+                        "p.type_of_area = ?",
+                        f"p.territory_id NOT IN ({placeholders})",
+                    ]
+                )
+                params.extend([territory_id, ALL_AGE, ALL_AREA, *excluded])
                 if gender:
                     filters.append("p.gender = ?")
                     params.append(gender)
@@ -302,10 +346,334 @@ class PopulationRepository:
             for row in rows
         ]
 
+    def get_urban_rural_timeseries(self, territory_id: int) -> List[dict]:
+        with self._connect() as conn:
+            cursor = conn.cursor()
+            t_row = cursor.execute(
+                "SELECT parent_id FROM territories WHERE id = ?", (territory_id,)
+            ).fetchone()
+            is_oblast = (
+                t_row is not None
+                and t_row[0] == COUNTRY_ID
+                and territory_id != MINSK_CITY_ID
+            )
+            direct_count = cursor.execute(
+                """
+                SELECT COUNT(1)
+                FROM population
+                WHERE territory_id = ?
+                  AND model = 'historical'
+                  AND age_group = ?
+                  AND type_of_area IN (?, ?)
+                """,
+                (territory_id, ALL_AGE, URBAN_AREA, RURAL_AREA),
+            ).fetchone()[0]
+
+            if direct_count > 0 or not is_oblast:
+                rows = cursor.execute(
+                    """
+                    SELECT
+                        year,
+                        MAX(CASE WHEN type_of_area = ? THEN people END) AS total_pop,
+                        MAX(CASE WHEN type_of_area = ? THEN people END) AS urban_pop,
+                        MAX(CASE WHEN type_of_area = ? THEN people END) AS rural_pop
+                    FROM population
+                    WHERE territory_id = ?
+                      AND model = 'historical'
+                      AND gender = 'Total'
+                      AND age_group = ?
+                    GROUP BY year
+                    HAVING urban_pop IS NOT NULL OR rural_pop IS NOT NULL
+                    ORDER BY year ASC
+                    """,
+                    (ALL_AREA, URBAN_AREA, RURAL_AREA, territory_id, ALL_AGE),
+                ).fetchall()
+            else:
+                excluded = tuple(MERGED_REGIONAL_CITY_IDS)
+                placeholders = ",".join("?" for _ in excluded)
+                rows = cursor.execute(
+                    f"""
+                    SELECT
+                        p.year,
+                        SUM(CASE WHEN p.type_of_area = ? THEN p.people ELSE 0 END) AS total_pop,
+                        SUM(CASE WHEN p.type_of_area = ? THEN p.people ELSE 0 END) AS urban_pop,
+                        SUM(CASE WHEN p.type_of_area = ? THEN p.people ELSE 0 END) AS rural_pop
+                    FROM population p
+                    JOIN territories t ON p.territory_id = t.id
+                    WHERE t.parent_id = ?
+                      AND p.model = 'historical'
+                      AND p.gender = 'Total'
+                      AND p.age_group = ?
+                      AND p.territory_id NOT IN ({placeholders})
+                    GROUP BY p.year
+                    HAVING urban_pop > 0 OR rural_pop > 0
+                    ORDER BY p.year ASC
+                    """,
+                    (ALL_AREA, URBAN_AREA, RURAL_AREA, territory_id, ALL_AGE, *excluded),
+                ).fetchall()
+
+        result = []
+        for year, total_pop, urban_pop, rural_pop in rows:
+            urban = int(urban_pop or 0)
+            rural = int(rural_pop or 0)
+            total = int(total_pop or (urban + rural))
+            urban_share = round((urban / total) * 100.0, 2) if total > 0 else None
+            result.append(
+                {
+                    "year": int(year),
+                    "total": total,
+                    "urban": urban,
+                    "rural": rural,
+                    "urban_share": urban_share,
+                }
+            )
+        return result
+
+    def get_territory_demographics(
+        self, territory_id: int, year: int, area_type: str = ALL_AREA
+    ) -> dict:
+        if area_type not in ALLOWED_AREA_TYPES:
+            raise ValueError(f"Invalid area_type: {area_type}")
+
+        with self._connect() as conn:
+            cursor = conn.cursor()
+            t_row = cursor.execute(
+                "SELECT parent_id FROM territories WHERE id = ?", (territory_id,)
+            ).fetchone()
+            is_oblast = (
+                t_row is not None
+                and t_row[0] == COUNTRY_ID
+                and territory_id != MINSK_CITY_ID
+            )
+
+            direct_age_count = cursor.execute(
+                """
+                SELECT COUNT(1)
+                FROM population
+                WHERE territory_id = ?
+                  AND model = 'historical'
+                  AND age_group != ?
+                """,
+                (territory_id, ALL_AGE),
+            ).fetchone()[0]
+            use_oblast_agg = is_oblast and direct_age_count == 0
+
+            excluded = tuple(MERGED_REGIONAL_CITY_IDS)
+            placeholders = ",".join("?" for _ in excluded)
+
+            # Determine available years with age breakdown
+            if not use_oblast_agg:
+                avail_years = [
+                    int(r[0])
+                    for r in cursor.execute(
+                        """
+                        SELECT DISTINCT year
+                        FROM population
+                        WHERE territory_id = ?
+                          AND model = 'historical'
+                          AND age_group != ?
+                        ORDER BY year ASC
+                        """,
+                        (territory_id, ALL_AGE),
+                    ).fetchall()
+                ]
+            else:
+                avail_years = [
+                    int(r[0])
+                    for r in cursor.execute(
+                        f"""
+                        SELECT DISTINCT p.year
+                        FROM population p
+                        JOIN territories t ON p.territory_id = t.id
+                        WHERE t.parent_id = ?
+                          AND p.model = 'historical'
+                          AND p.age_group != ?
+                          AND p.territory_id NOT IN ({placeholders})
+                        ORDER BY p.year ASC
+                        """,
+                        (territory_id, ALL_AGE, *excluded),
+                    ).fetchall()
+                ]
+
+            effective_year = year
+            if avail_years and year not in avail_years:
+                earlier = [y for y in avail_years if y <= year]
+                effective_year = earlier[-1] if earlier else avail_years[-1]
+
+            # Fetch available area types for this territory & effective_year
+            if not use_oblast_agg:
+                avail_areas = [
+                    r[0]
+                    for r in cursor.execute(
+                        """
+                        SELECT DISTINCT type_of_area
+                        FROM population
+                        WHERE territory_id = ?
+                          AND year = ?
+                          AND model = 'historical'
+                          AND type_of_area IS NOT NULL
+                        """,
+                        (territory_id, effective_year),
+                    ).fetchall()
+                ]
+            else:
+                avail_areas = [
+                    r[0]
+                    for r in cursor.execute(
+                        f"""
+                        SELECT DISTINCT p.type_of_area
+                        FROM population p
+                        JOIN territories t ON p.territory_id = t.id
+                        WHERE t.parent_id = ?
+                          AND p.year = ?
+                          AND p.model = 'historical'
+                          AND p.type_of_area IS NOT NULL
+                          AND p.territory_id NOT IN ({placeholders})
+                        """,
+                        (territory_id, effective_year, *excluded),
+                    ).fetchall()
+                ]
+
+            # Fetch age_group x gender breakdown for effective_year and area_type
+            if not use_oblast_agg:
+                age_rows = cursor.execute(
+                    """
+                    SELECT age_group, gender, people
+                    FROM population
+                    WHERE territory_id = ?
+                      AND year = ?
+                      AND model = 'historical'
+                      AND type_of_area = ?
+                    """,
+                    (territory_id, effective_year, area_type),
+                ).fetchall()
+                ur_rows = cursor.execute(
+                    """
+                    SELECT type_of_area, people
+                    FROM population
+                    WHERE territory_id = ?
+                      AND year = ?
+                      AND model = 'historical'
+                      AND gender = 'Total'
+                      AND age_group = ?
+                    """,
+                    (territory_id, effective_year, ALL_AGE),
+                ).fetchall()
+            else:
+                age_rows = cursor.execute(
+                    f"""
+                    SELECT p.age_group, p.gender, SUM(p.people)
+                    FROM population p
+                    JOIN territories t ON p.territory_id = t.id
+                    WHERE t.parent_id = ?
+                      AND p.year = ?
+                      AND p.model = 'historical'
+                      AND p.type_of_area = ?
+                      AND p.territory_id NOT IN ({placeholders})
+                    GROUP BY p.age_group, p.gender
+                    """,
+                    (territory_id, effective_year, area_type, *excluded),
+                ).fetchall()
+                ur_rows = cursor.execute(
+                    f"""
+                    SELECT p.type_of_area, SUM(p.people)
+                    FROM population p
+                    JOIN territories t ON p.territory_id = t.id
+                    WHERE t.parent_id = ?
+                      AND p.year = ?
+                      AND p.model = 'historical'
+                      AND p.gender = 'Total'
+                      AND p.age_group = ?
+                      AND p.territory_id NOT IN ({placeholders})
+                    GROUP BY p.type_of_area
+                    """,
+                    (territory_id, effective_year, ALL_AGE, *excluded),
+                ).fetchall()
+
+        age_map: Dict[Tuple[str, str], int] = {
+            (ag, gen): int(ppl) for ag, gen, ppl in age_rows
+        }
+
+        pyramid = []
+        for cohort_name, short_label in FIVE_YEAR_COHORTS:
+            males = age_map.get((cohort_name, "Males"))
+            females = age_map.get((cohort_name, "Females"))
+            total = age_map.get((cohort_name, "Total"))
+            if males is None and females is None and total is None:
+                continue
+            m_val = int(males or 0)
+            f_val = int(females or 0)
+            t_val = int(total if total is not None else (m_val + f_val))
+            pyramid.append(
+                {
+                    "age_group": cohort_name,
+                    "label": short_label,
+                    "males": m_val,
+                    "females": f_val,
+                    "total": t_val,
+                }
+            )
+
+        under_w = age_map.get((UNDER_WORKING, "Total"))
+        work_w = age_map.get((WORKING_AGE, "Total"))
+        over_w = age_map.get((OVER_WORKING, "Total"))
+        working_groups = None
+        if under_w is not None or work_w is not None or over_w is not None:
+            u_val = int(under_w or 0)
+            w_val = int(work_w or 0)
+            o_val = int(over_w or 0)
+            denom = u_val + w_val + o_val
+            working_groups = {
+                "under_working": u_val,
+                "working_age": w_val,
+                "over_working": o_val,
+                "under_working_pct": round((u_val / denom) * 100.0, 2) if denom > 0 else None,
+                "working_age_pct": round((w_val / denom) * 100.0, 2) if denom > 0 else None,
+                "over_working_pct": round((o_val / denom) * 100.0, 2) if denom > 0 else None,
+                "dependency_ratio": (
+                    round(((u_val + o_val) / w_val) * 100.0, 1) if w_val > 0 else None
+                ),
+            }
+
+        ur_map = {area: int(ppl) for area, ppl in ur_rows}
+        urban_rural = None
+        if URBAN_AREA in ur_map or RURAL_AREA in ur_map:
+            urban_val = ur_map.get(URBAN_AREA, 0)
+            rural_val = ur_map.get(RURAL_AREA, 0)
+            total_val = ur_map.get(ALL_AREA, urban_val + rural_val)
+            urban_rural = {
+                "total": total_val,
+                "urban": urban_val,
+                "rural": rural_val,
+                "urban_share": round((urban_val / total_val) * 100.0, 2) if total_val > 0 else None,
+                "rural_share": round((rural_val / total_val) * 100.0, 2) if total_val > 0 else None,
+            }
+
+        return {
+            "territory_id": territory_id,
+            "requested_year": year,
+            "effective_year": effective_year,
+            "area_type": area_type,
+            "available_area_types": [
+                a for a in (ALL_AREA, URBAN_AREA, RURAL_AREA) if a in avail_areas
+            ],
+            "available_years": avail_years,
+            "age_pyramid": pyramid,
+            "working_groups": working_groups,
+            "urban_rural": urban_rural,
+        }
+
     def get_all_available_territory_ids(self) -> List[int]:
         with self._connect() as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT DISTINCT territory_id FROM population")
+            cursor.execute(
+                """
+                SELECT DISTINCT territory_id
+                FROM population
+                WHERE age_group = ? AND type_of_area = ?
+                """,
+                (ALL_AGE, ALL_AREA),
+            )
             return [row[0] for row in cursor.fetchall()]
 
     def get_available_models_for_territory(self, territory_id: int) -> List[str]:
@@ -315,10 +683,13 @@ class PopulationRepository:
                 """
                 SELECT DISTINCT model
                 FROM population
-                WHERE territory_id = ? AND model IS NOT NULL
+                WHERE territory_id = ?
+                  AND model IS NOT NULL
+                  AND age_group = ?
+                  AND type_of_area = ?
                 ORDER BY model
                 """,
-                (territory_id,),
+                (territory_id, ALL_AGE, ALL_AREA),
             )
             return [row[0] for row in cursor.fetchall()]
 
@@ -326,17 +697,52 @@ class PopulationRepository:
         with self._connect() as conn:
             cursor = conn.cursor()
             hist_row = cursor.execute(
-                "SELECT MIN(year), MAX(year) FROM population WHERE model = 'historical'"
+                """
+                SELECT MIN(year), MAX(year)
+                FROM population
+                WHERE model = 'historical'
+                  AND age_group = ?
+                  AND type_of_area = ?
+                """,
+                (ALL_AGE, ALL_AREA),
             ).fetchone()
             all_row = cursor.execute(
-                "SELECT MIN(year), MAX(year) FROM population"
+                """
+                SELECT MIN(year), MAX(year)
+                FROM population
+                WHERE age_group = ? AND type_of_area = ?
+                """,
+                (ALL_AGE, ALL_AREA),
             ).fetchone()
             models = [
                 row[0]
                 for row in cursor.execute(
-                    "SELECT DISTINCT model FROM population WHERE model IS NOT NULL AND model != 'historical' ORDER BY model"
+                    """
+                    SELECT DISTINCT model
+                    FROM population
+                    WHERE model IS NOT NULL
+                      AND model != 'historical'
+                      AND age_group = ?
+                      AND type_of_area = ?
+                    ORDER BY model
+                    """,
+                    (ALL_AGE, ALL_AREA),
                 ).fetchall()
             ]
+            has_age = (
+                cursor.execute(
+                    "SELECT 1 FROM population WHERE age_group != ? LIMIT 1",
+                    (ALL_AGE,),
+                ).fetchone()
+                is not None
+            )
+            has_ur = (
+                cursor.execute(
+                    "SELECT 1 FROM population WHERE type_of_area IN (?, ?) LIMIT 1",
+                    (URBAN_AREA, RURAL_AREA),
+                ).fetchone()
+                is not None
+            )
             regions = [
                 {
                     "id": row[0],
@@ -370,6 +776,8 @@ class PopulationRepository:
             "country_id": COUNTRY_ID,
             "regions": regions,
             "model_metrics": metrics,
+            "has_age_data": has_age,
+            "has_urban_rural_data": has_ur,
         }
 
     def get_population_table_fields(self) -> List[str]:
@@ -383,6 +791,14 @@ class PopulationRepository:
             "female_share",
             "growth",
             "growth_pct",
+            "urban_people",
+            "rural_people",
+            "urban_share",
+            "under_working",
+            "working_age",
+            "over_working",
+            "over_working_share",
+            "dependency_ratio",
         ]
 
     def _district_exclusion_clause(self, alias: str = "t") -> Tuple[str, List]:
@@ -411,7 +827,6 @@ class PopulationRepository:
 
             if level == "region":
                 excl_sql, excl_params = self._district_exclusion_clause("d")
-                # Regions (6 oblasts aggregated from their districts) + Minsk city
                 query = f"""
                     WITH region_cur AS (
                         SELECT
@@ -419,9 +834,14 @@ class PopulationRepository:
                             reg.name_ru,
                             reg.name_en,
                             reg.parent_id,
-                            SUM(CASE WHEN p.gender = 'Total' THEN p.people ELSE 0 END) AS people,
-                            SUM(CASE WHEN p.gender = 'Males' THEN p.people ELSE 0 END) AS males,
-                            SUM(CASE WHEN p.gender = 'Females' THEN p.people ELSE 0 END) AS females
+                            SUM(CASE WHEN p.gender = 'Total' AND p.age_group = ? AND p.type_of_area = ? THEN p.people ELSE 0 END) AS people,
+                            SUM(CASE WHEN p.gender = 'Males' AND p.age_group = ? AND p.type_of_area = ? THEN p.people ELSE 0 END) AS males,
+                            SUM(CASE WHEN p.gender = 'Females' AND p.age_group = ? AND p.type_of_area = ? THEN p.people ELSE 0 END) AS females,
+                            SUM(CASE WHEN p.gender = 'Total' AND p.age_group = ? AND p.type_of_area = ? THEN p.people END) AS urban_people,
+                            SUM(CASE WHEN p.gender = 'Total' AND p.age_group = ? AND p.type_of_area = ? THEN p.people END) AS rural_people,
+                            SUM(CASE WHEN p.gender = 'Total' AND p.age_group = ? AND p.type_of_area = ? THEN p.people END) AS under_working,
+                            SUM(CASE WHEN p.gender = 'Total' AND p.age_group = ? AND p.type_of_area = ? THEN p.people END) AS working_age,
+                            SUM(CASE WHEN p.gender = 'Total' AND p.age_group = ? AND p.type_of_area = ? THEN p.people END) AS over_working
                         FROM territories reg
                         JOIN territories d ON (
                             (reg.id = ? AND d.id = ?)
@@ -433,6 +853,7 @@ class PopulationRepository:
                           AND p.model = ?
                           AND {excl_sql}
                         GROUP BY reg.id, reg.name_ru, reg.name_en, reg.parent_id
+                        HAVING people > 0
                     ),
                     region_prev AS (
                         SELECT
@@ -447,6 +868,8 @@ class PopulationRepository:
                         WHERE reg.parent_id = ?
                           AND p.year = ?
                           AND p.model = ?
+                          AND p.age_group = ?
+                          AND p.type_of_area = ?
                           AND {excl_sql}
                         GROUP BY reg.id
                     )
@@ -458,30 +881,46 @@ class PopulationRepository:
                         c.people,
                         c.males,
                         c.females,
-                        p.prev_people
+                        p.prev_people,
+                        c.urban_people,
+                        c.rural_people,
+                        c.under_working,
+                        c.working_age,
+                        c.over_working
                     FROM region_cur c
                     LEFT JOIN region_prev p ON c.territory_id = p.territory_id
                 """
                 params = [
-                    MINSK_CITY_ID,
-                    MINSK_CITY_ID,
-                    MINSK_CITY_ID,
-                    COUNTRY_ID,
-                    year,
-                    resolved_model,
+                    ALL_AGE, ALL_AREA,
+                    ALL_AGE, ALL_AREA,
+                    ALL_AGE, ALL_AREA,
+                    ALL_AGE, URBAN_AREA,
+                    ALL_AGE, RURAL_AREA,
+                    UNDER_WORKING, ALL_AREA,
+                    WORKING_AGE, ALL_AREA,
+                    OVER_WORKING, ALL_AREA,
+                    MINSK_CITY_ID, MINSK_CITY_ID, MINSK_CITY_ID,
+                    COUNTRY_ID, year, resolved_model,
                     *excl_params,
-                    MINSK_CITY_ID,
-                    MINSK_CITY_ID,
-                    MINSK_CITY_ID,
-                    COUNTRY_ID,
-                    prev_year,
-                    prev_model,
+                    MINSK_CITY_ID, MINSK_CITY_ID, MINSK_CITY_ID,
+                    COUNTRY_ID, prev_year, prev_model, ALL_AGE, ALL_AREA,
                     *excl_params,
                 ]
                 raw_rows = cursor.execute(query, params).fetchall()
             else:
                 filters = ["p.year = ?", "p.model = ?"]
-                params: List = [year, resolved_model]
+                params: List = [
+                    ALL_AGE, ALL_AREA,
+                    ALL_AGE, ALL_AREA,
+                    ALL_AGE, ALL_AREA,
+                    ALL_AGE, URBAN_AREA,
+                    ALL_AGE, RURAL_AREA,
+                    UNDER_WORKING, ALL_AREA,
+                    WORKING_AGE, ALL_AREA,
+                    OVER_WORKING, ALL_AREA,
+                    year,
+                    resolved_model,
+                ]
 
                 if level == "district":
                     excl_sql, excl_params = self._district_exclusion_clause("t")
@@ -503,9 +942,14 @@ class PopulationRepository:
                             t.name_ru,
                             t.name_en,
                             t.parent_id,
-                            MAX(CASE WHEN p.gender = 'Total' THEN p.people END) AS people,
-                            MAX(CASE WHEN p.gender = 'Males' THEN p.people END) AS males,
-                            MAX(CASE WHEN p.gender = 'Females' THEN p.people END) AS females
+                            MAX(CASE WHEN p.gender = 'Total' AND p.age_group = ? AND p.type_of_area = ? THEN p.people END) AS people,
+                            MAX(CASE WHEN p.gender = 'Males' AND p.age_group = ? AND p.type_of_area = ? THEN p.people END) AS males,
+                            MAX(CASE WHEN p.gender = 'Females' AND p.age_group = ? AND p.type_of_area = ? THEN p.people END) AS females,
+                            MAX(CASE WHEN p.gender = 'Total' AND p.age_group = ? AND p.type_of_area = ? THEN p.people END) AS urban_people,
+                            MAX(CASE WHEN p.gender = 'Total' AND p.age_group = ? AND p.type_of_area = ? THEN p.people END) AS rural_people,
+                            MAX(CASE WHEN p.gender = 'Total' AND p.age_group = ? AND p.type_of_area = ? THEN p.people END) AS under_working,
+                            MAX(CASE WHEN p.gender = 'Total' AND p.age_group = ? AND p.type_of_area = ? THEN p.people END) AS working_age,
+                            MAX(CASE WHEN p.gender = 'Total' AND p.age_group = ? AND p.type_of_area = ? THEN p.people END) AS over_working
                         FROM population p
                         JOIN territories t ON p.territory_id = t.id
                         WHERE {where_sql}
@@ -517,7 +961,11 @@ class PopulationRepository:
                             territory_id,
                             people AS prev_people
                         FROM population
-                        WHERE year = ? AND model = ? AND gender = 'Total'
+                        WHERE year = ?
+                          AND model = ?
+                          AND gender = 'Total'
+                          AND age_group = ?
+                          AND type_of_area = ?
                     )
                     SELECT
                         c.territory_id,
@@ -527,17 +975,37 @@ class PopulationRepository:
                         c.people,
                         c.males,
                         c.females,
-                        pr.prev_people
+                        pr.prev_people,
+                        c.urban_people,
+                        c.rural_people,
+                        c.under_working,
+                        c.working_age,
+                        c.over_working
                     FROM cur c
                     LEFT JOIN prev pr ON c.territory_id = pr.territory_id
                 """
-                params.extend([prev_year, prev_model])
+                params.extend([prev_year, prev_model, ALL_AGE, ALL_AREA])
                 raw_rows = cursor.execute(query, params).fetchall()
 
         search_lower = search.strip().lower() if search else None
         enriched = []
         for row in raw_rows:
-            tid, name_ru, name_en, pid, people, males, females, prev_people = row
+            (
+                tid,
+                name_ru,
+                name_en,
+                pid,
+                people,
+                males,
+                females,
+                prev_people,
+                urban_people,
+                rural_people,
+                under_working,
+                working_age,
+                over_working,
+            ) = row
+
             if search_lower:
                 ru_match = search_lower in (name_ru or "").lower()
                 en_match = search_lower in (name_en or "").lower()
@@ -551,14 +1019,37 @@ class PopulationRepository:
             female_share = (
                 round((females_val / people_val) * 100.0, 2) if people_val > 0 else None
             )
-            growth = (
-                int(people_val - prev_people) if prev_people is not None else None
-            )
+            growth = int(people_val - prev_people) if prev_people is not None else None
             growth_pct = (
                 round(((people_val - prev_people) / prev_people) * 100.0, 2)
                 if prev_people and prev_people > 0
                 else None
             )
+
+            urban_val = int(urban_people) if urban_people is not None else None
+            rural_val = int(rural_people) if rural_people is not None else None
+            if urban_val is not None and rural_val is None and people_val > 0 and urban_val == people_val:
+                rural_val = 0
+            urban_share = (
+                round((urban_val / people_val) * 100.0, 2)
+                if urban_val is not None and people_val > 0
+                else (0.0 if rural_val is not None and people_val > 0 else None)
+            )
+
+            u_work = int(under_working) if under_working is not None else None
+            w_age = int(working_age) if working_age is not None else None
+            o_work = int(over_working) if over_working is not None else None
+            over_working_share = (
+                round((o_work / people_val) * 100.0, 2)
+                if o_work is not None and people_val > 0
+                else None
+            )
+            dependency_ratio = (
+                round((((u_work or 0) + (o_work or 0)) / w_age) * 100.0, 1)
+                if w_age and w_age > 0 and (u_work is not None or o_work is not None)
+                else None
+            )
+
             enriched.append(
                 {
                     "id": tid,
@@ -572,6 +1063,14 @@ class PopulationRepository:
                     "female_share": female_share,
                     "growth": growth,
                     "growth_pct": growth_pct,
+                    "urban_people": urban_val,
+                    "rural_people": rural_val,
+                    "urban_share": urban_share,
+                    "under_working": u_work,
+                    "working_age": w_age,
+                    "over_working": o_work,
+                    "over_working_share": over_working_share,
+                    "dependency_ratio": dependency_ratio,
                 }
             )
         return enriched
@@ -608,10 +1107,9 @@ class PopulationRepository:
         def _sort_value(item: dict):
             val = item.get(sort_key)
             if isinstance(val, str):
-                return (val is None, val.lower())
-            return (val is None, val if val is not None else 0)
+                return val.lower()
+            return val if val is not None else 0
 
-        # Keep None values at the bottom regardless of sort direction
         non_null = [r for r in rows if r.get(sort_key) is not None]
         nulls = [r for r in rows if r.get(sort_key) is None]
         non_null.sort(key=_sort_value, reverse=reverse)
