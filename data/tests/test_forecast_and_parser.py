@@ -1,0 +1,95 @@
+from belstat_parser.parser import insert_regional_city_to_district
+from data_storage.database import DemographyDatabase
+from forecasts.population_forecast import (
+    evaluate_models_backtest,
+    predict_series,
+    reconcile_gender_records,
+)
+from models.population_record import PopulationRecord
+
+
+def test_insert_regional_city_handles_missing_city_gracefully():
+    records = [
+        PopulationRecord(
+            territory_id=919075,
+            gender="Total",
+            people=30000,
+            year=2024,
+            age_group="By all age",
+            type_of_area="By all types",
+        )
+    ]
+    # Should not raise AttributeError when city_id 919093 is missing
+    insert_regional_city_to_district(records, city_id=919093, district_id=919075)
+    assert records[0].people == 30000
+
+
+def test_insert_regional_city_adds_city_population():
+    records = [
+        PopulationRecord(
+            territory_id=919075,
+            gender="Total",
+            people=30000,
+            year=2024,
+            age_group="By all age",
+            type_of_area="By all types",
+        ),
+        PopulationRecord(
+            territory_id=919093,
+            gender="Total",
+            people=170000,
+            year=2024,
+            age_group="By all age",
+            type_of_area="By all types",
+        ),
+    ]
+    insert_regional_city_to_district(records, city_id=919093, district_id=919075)
+    assert records[0].people == 200000
+
+
+def test_linear_forecast_clamps_non_negative_and_reconciles_total():
+    # Steeply declining male and female series that would go negative if unclamped
+    males_series = [(2018 + i, max(100, 1000 - i * 250)) for i in range(6)]
+    females_series = [(2018 + i, 1200 - i * 100) for i in range(6)]
+
+    males_df = predict_series(males_series, model_type="linear", years_to_forecast=5, last_year=2023)
+    females_df = predict_series(females_series, model_type="linear", years_to_forecast=5, last_year=2023)
+    assert (males_df["yhat"] >= 0).all()
+    assert (males_df["yhat_lower"] >= 0).all()
+
+    records = reconcile_gender_records(
+        territory_id=919130,
+        model_type="linear",
+        males_df=males_df,
+        females_df=females_df,
+    )
+    by_year = {}
+    for rec in records:
+        by_year.setdefault(rec.year, {})[rec.gender] = rec
+
+    for yr, group in by_year.items():
+        assert group["Total"].people == group["Males"].people + group["Females"].people
+        assert group["Total"].people_lower <= group["Total"].people <= group["Total"].people_upper
+
+
+def test_backtest_evaluates_and_saves_metrics(tmp_path):
+    db = DemographyDatabase(db_path=str(tmp_path / "bt.db"))
+    rows = [
+        PopulationRecord(
+            territory_id=919130,
+            gender="Total",
+            people=100000 - (yr - 2010) * 500,
+            year=yr,
+            age_group="By all age",
+            type_of_area="By all types",
+            model="historical",
+        )
+        for yr in range(2010, 2025)
+    ]
+    db.insert_population_records(rows)
+
+    metrics = evaluate_models_backtest(db, model_types=["linear"], holdout_years=4, start_year=2010)
+    assert len(metrics) == 1
+    assert metrics[0]["model"] == "linear"
+    assert metrics[0]["mae"] < 1.0
+    assert db.get_model_metrics()[0]["evaluated_years"] == "2021-2024"
