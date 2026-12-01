@@ -53,6 +53,24 @@ export function fetchTimeseries(territoryId, { gender = "Total", model } = {}, s
   );
 }
 
+export function fetchDemographics(territoryId, year, areaType = "By all types", signal) {
+  return fetchJson(
+    buildUrl("/population/demographics/", {
+      territory_id: territoryId,
+      year,
+      area_type: areaType,
+    }),
+    { signal }
+  );
+}
+
+export function fetchUrbanRuralTimeseries(territoryId, signal) {
+  return fetchJson(
+    buildUrl("/population/urban_rural_timeseries/", { territory_id: territoryId }),
+    { signal }
+  );
+}
+
 export function fetchMapSummary(year, model, level = "district", signal) {
   return fetchJson(
     buildUrl("/map/summary/", { year, model, level }),

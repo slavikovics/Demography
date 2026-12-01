@@ -100,6 +100,34 @@ export function getChoroplethColor(metric, value) {
     return "#e0f2fe";
   }
 
+  if (metric === "urban_share") {
+    if (value >= 90) return "#312e81";
+    if (value >= 75) return "#4338ca";
+    if (value >= 60) return "#6366f1";
+    if (value >= 45) return "#818cf8";
+    if (value >= 30) return "#a5b4fc";
+    if (value >= 15) return "#c7d2fe";
+    return "#eef2ff";
+  }
+
+  if (metric === "over_working_share") {
+    if (value >= 32) return "#7c2d12";
+    if (value >= 29) return "#c2410c";
+    if (value >= 26) return "#ea580c";
+    if (value >= 23) return "#fb923c";
+    if (value >= 20) return "#fdba74";
+    return "#ffedd5";
+  }
+
+  if (metric === "dependency_ratio") {
+    if (value >= 85) return "#7f1d1d";
+    if (value >= 78) return "#b91c1c";
+    if (value >= 72) return "#dc2626";
+    if (value >= 66) return "#f87171";
+    if (value >= 60) return "#fca5a5";
+    return "#fee2e2";
+  }
+
   // Default: total population (quantile/log-friendly buckets for Belarusian districts)
   if (value >= 300000) return "#1e3a8a";
   if (value >= 120000) return "#1d4ed8";
@@ -141,6 +169,37 @@ export function getLegendBuckets(metric) {
       { color: "#db2777", label: "53 – 54%" },
       { color: "#be185d", label: "54 – 55%" },
       { color: "#831843", label: "> 55%" },
+    ];
+  }
+  if (metric === "urban_share") {
+    return [
+      { color: "#eef2ff", label: "< 15%" },
+      { color: "#c7d2fe", label: "15 – 30%" },
+      { color: "#a5b4fc", label: "30 – 45%" },
+      { color: "#818cf8", label: "45 – 60%" },
+      { color: "#6366f1", label: "60 – 75%" },
+      { color: "#4338ca", label: "75 – 90%" },
+      { color: "#312e81", label: "> 90%" },
+    ];
+  }
+  if (metric === "over_working_share") {
+    return [
+      { color: "#ffedd5", label: "< 20%" },
+      { color: "#fdba74", label: "20 – 23%" },
+      { color: "#fb923c", label: "23 – 26%" },
+      { color: "#ea580c", label: "26 – 29%" },
+      { color: "#c2410c", label: "29 – 32%" },
+      { color: "#7c2d12", label: "> 32%" },
+    ];
+  }
+  if (metric === "dependency_ratio") {
+    return [
+      { color: "#fee2e2", label: "< 60" },
+      { color: "#fca5a5", label: "60 – 66" },
+      { color: "#f87171", label: "66 – 72" },
+      { color: "#dc2626", label: "72 – 78" },
+      { color: "#b91c1c", label: "78 – 85" },
+      { color: "#7f1d1d", label: "> 85" },
     ];
   }
   return [

@@ -52,12 +52,24 @@ function BelarusDistrictTable({
         { key: "female_share", label: t.colFemaleShare },
       ];
     }
+    if (mode === "structure") {
+      return [
+        ...base,
+        { key: "urban_share", label: t.colUrbanShare },
+        { key: "under_working", label: t.colUnderWorking },
+        { key: "working_age", label: t.colWorkingAge },
+        { key: "over_working_share", label: t.colOverWorkingShare },
+        { key: "dependency_ratio", label: t.colDependencyRatio },
+      ];
+    }
     if (mode === "all") {
       return [
         ...base,
         { key: "males", label: t.colMales },
         { key: "females", label: t.colFemales },
         { key: "female_share", label: t.colFemaleShare },
+        { key: "urban_share", label: t.colUrbanShare },
+        { key: "over_working_share", label: t.colOverWorkingShare },
         { key: "growth", label: t.colGrowth },
         { key: "growth_pct", label: t.colGrowthPct },
       ];
@@ -134,10 +146,20 @@ function BelarusDistrictTable({
   const renderCell = (row, key) => {
     const val = row[key];
     if (val === null || val === undefined) return "—";
-    if (key === "people" || key === "males" || key === "females") {
+    if (
+      key === "people" ||
+      key === "males" ||
+      key === "females" ||
+      key === "under_working" ||
+      key === "working_age"
+    ) {
       return val.toLocaleString();
     }
-    if (key === "female_share") {
+    if (
+      key === "female_share" ||
+      key === "urban_share" ||
+      key === "over_working_share"
+    ) {
       return `${val}%`;
     }
     if (key === "growth") {
@@ -280,6 +302,13 @@ function BelarusDistrictTable({
                       onClick={() => onModeChange("gender")}
                     >
                       {t.modeGender}
+                    </button>
+                    <button
+                      type="button"
+                      className={mode === "structure" ? "active" : ""}
+                      onClick={() => onModeChange("structure")}
+                    >
+                      {t.modeStructure}
                     </button>
                     <button
                       type="button"

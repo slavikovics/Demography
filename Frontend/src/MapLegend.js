@@ -18,6 +18,9 @@ export default function MapLegend({ metric, onMetricChange, language }) {
         <option value="growth_pct">{t.metricGrowth}</option>
         <option value="density">{t.metricDensity}</option>
         <option value="female_share">{t.metricFemaleShare}</option>
+        <option value="urban_share">{t.metricUrbanShare}</option>
+        <option value="over_working_share">{t.metricOverWorking}</option>
+        <option value="dependency_ratio">{t.metricDependency}</option>
       </select>
       <div className="map-legend-items">
         {buckets.map((bucket) => (

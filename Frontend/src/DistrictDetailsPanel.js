@@ -1,5 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { fetchTimeseries } from "./api/demographyApi";
+import AgePyramidChart from "./AgePyramidChart";
+import {
+  fetchDemographics,
+  fetchTimeseries,
+  fetchUrbanRuralTimeseries,
+} from "./api/demographyApi";
 import { getModelLabel, getTerritoryName, getTranslations } from "./i18n/translations";
 import TimeSeriesChart from "./TimeSeriesChart";
 import "./DistrictDetailsPanel.css";
@@ -21,18 +26,29 @@ export default function DistrictDetailsPanel({
   onClose,
 }) {
   const t = getTranslations(language);
+  const [activeTab, setActiveTab] = useState("dynamics"); // 'dynamics' | 'age' | 'urban'
+  const [areaType, setAreaType] = useState("By all types");
   const [timeseries, setTimeseries] = useState([]);
+  const [demographics, setDemographics] = useState(null);
+  const [urbanRuralTs, setUrbanRuralTs] = useState([]);
   const [compareSeriesMap, setCompareSeriesMap] = useState({});
   const [loadingTs, setLoadingTs] = useState(false);
+  const [loadingDemo, setLoadingDemo] = useState(false);
   const [compareAllModels, setCompareAllModels] = useState(false);
   const [relativeCompare, setRelativeCompare] = useState(true);
 
   const regionId = selectedFeature?.properties?.regionId;
   const isHistoricalYear = year <= maxHistoricalYear;
 
+  // Reset area type filter when switching district
+  useEffect(() => {
+    setAreaType("By all types");
+  }, [regionId]);
+
   useEffect(() => {
     if (!regionId) {
       setTimeseries([]);
+      setUrbanRuralTs([]);
       return undefined;
     }
     const controller = new AbortController();
@@ -49,8 +65,38 @@ export default function DistrictDetailsPanel({
           setLoadingTs(false);
         }
       });
+
+    fetchUrbanRuralTimeseries(regionId, controller.signal)
+      .then((rows) => setUrbanRuralTs(rows))
+      .catch((err) => {
+        if (err.name !== "AbortError") {
+          setUrbanRuralTs([]);
+        }
+      });
+
     return () => controller.abort();
   }, [regionId]);
+
+  useEffect(() => {
+    if (!regionId || (activeTab !== "age" && activeTab !== "urban")) {
+      return undefined;
+    }
+    const controller = new AbortController();
+    setLoadingDemo(true);
+    fetchDemographics(regionId, year, areaType, controller.signal)
+      .then((data) => {
+        setDemographics(data);
+        setLoadingDemo(false);
+      })
+      .catch((err) => {
+        if (err.name !== "AbortError") {
+          console.error("Failed to fetch demographics:", err);
+          setDemographics(null);
+          setLoadingDemo(false);
+        }
+      });
+    return () => controller.abort();
+  }, [regionId, year, areaType, activeTab]);
 
   useEffect(() => {
     if (!compareIds || compareIds.length === 0) {
@@ -108,6 +154,32 @@ export default function DistrictDetailsPanel({
     return list;
   }, [timeseries, compareAllModels, selectedModel, t]);
 
+  const urbanRuralSeries = useMemo(() => {
+    if (!urbanRuralTs.length) return [];
+    const list = [];
+    if (urbanRuralTs.some((p) => p.urban > 0)) {
+      list.push({
+        key: "urban",
+        label: t.urban,
+        color: "#4338ca",
+        isPrimary: true,
+        dashed: false,
+        points: urbanRuralTs.map((p) => ({ year: p.year, people: p.urban })),
+      });
+    }
+    if (urbanRuralTs.some((p) => p.rural > 0)) {
+      list.push({
+        key: "rural",
+        label: t.rural,
+        color: "#16a34a",
+        isPrimary: true,
+        dashed: false,
+        points: urbanRuralTs.map((p) => ({ year: p.year, people: p.rural })),
+      });
+    }
+    return list;
+  }, [urbanRuralTs, t]);
+
   const comparisonChartSeries = useMemo(() => {
     if (!compareIds || compareIds.length === 0) return [];
     return compareIds
@@ -149,6 +221,12 @@ export default function DistrictDetailsPanel({
   const density = areaKm2 > 0 && people > 0 ? (people / areaKm2).toFixed(1) : null;
   const isInCompare = regionId ? compareIds.includes(regionId) : false;
 
+  const areaLabel = (type) => {
+    if (type === "Urban area") return t.areaUrban;
+    if (type === "Rural area") return t.areaRural;
+    return t.areaAll;
+  };
+
   return (
     <aside className="details-panel" aria-label={title}>
       <div className="details-panel-header">
@@ -156,7 +234,9 @@ export default function DistrictDetailsPanel({
           <h3>{title}</h3>
           <div className="details-panel-meta">
             <span className={`data-badge ${isHistoricalYear ? "badge-hist" : "badge-forecast"}`}>
-              {isHistoricalYear ? t.historicalBadge : `${t.forecastBadge}: ${getModelLabel(selectedModel, t)}`}
+              {isHistoricalYear
+                ? t.historicalBadge
+                : `${t.forecastBadge}: ${getModelLabel(selectedModel, t)}`}
             </span>
             <span className="details-year">{year}</span>
           </div>
@@ -171,8 +251,34 @@ export default function DistrictDetailsPanel({
         </button>
       </div>
 
+      {selectedFeature && (
+        <div className="details-tabs">
+          <button
+            type="button"
+            className={activeTab === "dynamics" ? "active" : ""}
+            onClick={() => setActiveTab("dynamics")}
+          >
+            {t.tabDynamics}
+          </button>
+          <button
+            type="button"
+            className={activeTab === "age" ? "active" : ""}
+            onClick={() => setActiveTab("age")}
+          >
+            {t.tabAge}
+          </button>
+          <button
+            type="button"
+            className={activeTab === "urban" ? "active" : ""}
+            onClick={() => setActiveTab("urban")}
+          >
+            {t.tabUrbanRural}
+          </button>
+        </div>
+      )}
+
       <div className="details-panel-body">
-        {selectedFeature && summaryRecord && (
+        {selectedFeature && activeTab === "dynamics" && summaryRecord && (
           <>
             <div className="details-stats-grid">
               <div className="details-stat-card">
@@ -186,7 +292,9 @@ export default function DistrictDetailsPanel({
                   }`}
                 >
                   {growth !== null && growth !== undefined
-                    ? `${growth > 0 ? "+" : ""}${growth.toLocaleString()} (${growthPct > 0 ? "+" : ""}${growthPct}%)`
+                    ? `${growth > 0 ? "+" : ""}${growth.toLocaleString()} (${
+                        growthPct > 0 ? "+" : ""
+                      }${growthPct}%)`
                     : "—"}
                 </div>
                 <div className="details-stat-label">{t.yoyChange}</div>
@@ -246,6 +354,146 @@ export default function DistrictDetailsPanel({
               )}
             </div>
           </>
+        )}
+
+        {selectedFeature && activeTab === "age" && (
+          <div className="demographics-tab">
+            {demographics && demographics.effective_year !== year && (
+              <div className="breakdown-note">
+                {t.breakdownYearNote}: <strong>{demographics.effective_year}</strong>
+              </div>
+            )}
+
+            {demographics?.available_area_types?.length > 1 && (
+              <div className="area-pills">
+                {demographics.available_area_types.map((at) => (
+                  <button
+                    key={at}
+                    type="button"
+                    className={`details-btn-sm ${areaType === at ? "active" : ""}`}
+                    onClick={() => setAreaType(at)}
+                  >
+                    {areaLabel(at)}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {loadingDemo ? (
+              <div className="chart-empty">{t.loading}</div>
+            ) : demographics?.age_pyramid?.length > 0 ? (
+              <>
+                {demographics.working_groups && (
+                  <div className="working-groups-block">
+                    <div className="details-section-title">{t.workingGroupsTitle}</div>
+                    <div className="stacked-bar">
+                      <div
+                        className="bar-seg seg-youth"
+                        style={{ width: `${demographics.working_groups.under_working_pct || 0}%` }}
+                        title={`${t.underWorking}: ${demographics.working_groups.under_working_pct}%`}
+                      />
+                      <div
+                        className="bar-seg seg-working"
+                        style={{ width: `${demographics.working_groups.working_age_pct || 0}%` }}
+                        title={`${t.workingAge}: ${demographics.working_groups.working_age_pct}%`}
+                      />
+                      <div
+                        className="bar-seg seg-senior"
+                        style={{ width: `${demographics.working_groups.over_working_pct || 0}%` }}
+                        title={`${t.overWorking}: ${demographics.working_groups.over_working_pct}%`}
+                      />
+                    </div>
+                    <div className="working-legend">
+                      <span>
+                        <i className="dot seg-youth" /> {t.underWorking}:{" "}
+                        <strong>{demographics.working_groups.under_working_pct}%</strong>
+                      </span>
+                      <span>
+                        <i className="dot seg-working" /> {t.workingAge}:{" "}
+                        <strong>{demographics.working_groups.working_age_pct}%</strong>
+                      </span>
+                      <span>
+                        <i className="dot seg-senior" /> {t.overWorking}:{" "}
+                        <strong>{demographics.working_groups.over_working_pct}%</strong>
+                      </span>
+                    </div>
+                    {demographics.working_groups.dependency_ratio !== null && (
+                      <div className="dependency-badge">
+                        {t.dependencyRatio}:{" "}
+                        <strong>{demographics.working_groups.dependency_ratio}</strong>{" "}
+                        {t.dependencyUnit}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="details-chart-section">
+                  <div className="details-section-title">{t.agePyramidTitle}</div>
+                  <AgePyramidChart cohorts={demographics.age_pyramid} t={t} />
+                </div>
+              </>
+            ) : (
+              <div className="chart-empty">{t.noBreakdownData}</div>
+            )}
+          </div>
+        )}
+
+        {selectedFeature && activeTab === "urban" && (
+          <div className="demographics-tab">
+            {demographics && demographics.effective_year !== year && (
+              <div className="breakdown-note">
+                {t.breakdownYearNote}: <strong>{demographics.effective_year}</strong>
+              </div>
+            )}
+
+            {loadingDemo ? (
+              <div className="chart-empty">{t.loading}</div>
+            ) : demographics?.urban_rural ? (
+              <>
+                <div className="details-stats-grid">
+                  <div className="details-stat-card">
+                    <div className="details-stat-value" style={{ color: "#4338ca" }}>
+                      {demographics.urban_rural.urban.toLocaleString()}
+                    </div>
+                    <div className="details-stat-label">
+                      {t.urban} ({demographics.urban_rural.urban_share}%)
+                    </div>
+                  </div>
+                  <div className="details-stat-card">
+                    <div className="details-stat-value" style={{ color: "#15803d" }}>
+                      {demographics.urban_rural.rural.toLocaleString()}
+                    </div>
+                    <div className="details-stat-label">
+                      {t.rural} ({demographics.urban_rural.rural_share}%)
+                    </div>
+                  </div>
+                </div>
+
+                <div className="stacked-bar">
+                  <div
+                    className="bar-seg seg-urban"
+                    style={{ width: `${demographics.urban_rural.urban_share || 0}%` }}
+                  />
+                  <div
+                    className="bar-seg seg-rural"
+                    style={{ width: `${demographics.urban_rural.rural_share || 0}%` }}
+                  />
+                </div>
+
+                <div className="details-chart-section">
+                  <div className="details-section-title">{t.urbanRuralDynamics}</div>
+                  <TimeSeriesChart
+                    seriesList={urbanRuralSeries}
+                    selectedYear={Math.min(year, maxHistoricalYear)}
+                    maxHistoricalYear={maxHistoricalYear}
+                    t={t}
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="chart-empty">{t.noBreakdownData}</div>
+            )}
+          </div>
         )}
 
         {compareIds && compareIds.length > 0 && (

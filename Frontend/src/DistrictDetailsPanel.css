@@ -157,10 +157,132 @@
   background: #e2e8f0;
 }
 
-.details-btn.active {
+.details-btn.active,
+.details-btn-sm.active {
   background: #2563eb;
   border-color: #2563eb;
   color: #ffffff;
+}
+
+.details-tabs {
+  display: flex;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.details-tabs button {
+  flex: 1;
+  border: none;
+  background: transparent;
+  padding: 9px 6px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.15s ease;
+}
+
+.details-tabs button.active {
+  color: #1d4ed8;
+  border-bottom-color: #2563eb;
+  background: #ffffff;
+}
+
+.demographics-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.breakdown-note {
+  background: #fef3c7;
+  color: #92400e;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 0.72rem;
+}
+
+.area-pills {
+  display: flex;
+  gap: 6px;
+}
+
+.stacked-bar {
+  display: flex;
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #e2e8f0;
+}
+
+.bar-seg {
+  height: 100%;
+}
+
+.seg-youth {
+  background: #38bdf8;
+}
+
+.seg-working {
+  background: #22c55e;
+}
+
+.seg-senior {
+  background: #f97316;
+}
+
+.seg-urban {
+  background: #4338ca;
+}
+
+.seg-rural {
+  background: #16a34a;
+}
+
+.working-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 0.72rem;
+  color: #334155;
+  margin-top: 6px;
+}
+
+.working-legend .dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 3px;
+}
+
+.dependency-badge {
+  margin-top: 8px;
+  font-size: 0.74rem;
+  color: #334155;
+  background: #f1f5f9;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+.pyramid-wrapper {
+  width: 100%;
+}
+
+.pyramid-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.pyramid-readout {
+  margin-top: 6px;
+  font-size: 0.72rem;
+  color: #334155;
+  text-align: center;
+  min-height: 18px;
 }
 
 .details-chart-section {

@@ -20,6 +20,9 @@ export default function DistrictLayer({
     if (!rec) return null;
     if (metric === "growth_pct") return rec.growth_pct;
     if (metric === "female_share") return rec.female_share;
+    if (metric === "urban_share") return rec.urban_share;
+    if (metric === "over_working_share") return rec.over_working_share;
+    if (metric === "dependency_ratio") return rec.dependency_ratio;
     if (metric === "density") {
       const area = areaMap[regionId];
       return area > 0 ? rec.people / area : null;
@@ -51,6 +54,21 @@ export default function DistrictLayer({
     if (metric === "female_share") {
       return rec.female_share !== null && rec.female_share !== undefined
         ? `${rec.female_share}%`
+        : "—";
+    }
+    if (metric === "urban_share") {
+      return rec.urban_share !== null && rec.urban_share !== undefined
+        ? `${rec.urban_share}%`
+        : "—";
+    }
+    if (metric === "over_working_share") {
+      return rec.over_working_share !== null && rec.over_working_share !== undefined
+        ? `${rec.over_working_share}%`
+        : "—";
+    }
+    if (metric === "dependency_ratio") {
+      return rec.dependency_ratio !== null && rec.dependency_ratio !== undefined
+        ? `${rec.dependency_ratio} ${t.dependencyUnit}`
         : "—";
     }
     if (metric === "density") {
