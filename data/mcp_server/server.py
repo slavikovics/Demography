@@ -125,6 +125,41 @@ def territory_profile(
     return tools.territory_profile(territory_id, year, model)
 
 
+@mcp.tool()
+def get_age_structure(
+    territory_id: Annotated[int, Field(description='id территории из search_territories (республика 699961, область, район, г. Минск).')],
+    year: Annotated[int, Field(description='Год (2010–2025).')] = 2025,
+    area_type: Annotated[Literal['all', 'urban', 'rural'], Field(description="'all' — всё население, 'urban' — городское, 'rural' — сельское.")] = 'all',
+) -> dict:
+    """Половозрастная пирамида (17 пятилетних когорт 0–4 … 80+), доли моложе/в/старше трудоспособного возраста и коэффициент демографической нагрузки."""
+    return tools.get_age_structure(territory_id, year, area_type)
+
+
+@mcp.tool()
+def get_urban_rural(
+    territory_id: Annotated[int, Field(description='id территории (республика 699961, область, район, город).')],
+    year_from: Annotated[Optional[int], Field(description='Начальный год (по умолчанию 2010).')] = None,
+    year_to: Annotated[Optional[int], Field(description='Конечный год (по умолчанию 2025).')] = None,
+) -> dict:
+    """Динамика городского и сельского населения и доли урбанизации (%) территории по годам."""
+    return tools.get_urban_rural(territory_id, year_from, year_to)
+
+
+@mcp.tool()
+def rank_demographics(
+    metric: Annotated[
+        Literal['urban_share', 'over_working_share', 'under_working_share', 'working_age_share', 'dependency_ratio'],
+        Field(description="Метрика: urban_share (урбанизация %), over_working_share (старше труд. %), under_working_share (моложе труд. %), working_age_share (трудоспособные %), dependency_ratio (дем. нагрузка на 100 труд.)."),
+    ],
+    year: Annotated[int, Field(description='Год (2010–2025; для трудоспособности — 2020–2025).')] = 2025,
+    top_n: Annotated[int, Field(ge=1, le=50)] = 10,
+    order: Annotated[Literal['desc', 'asc'], Field(description="'desc' — от большего к меньшему.")] = 'desc',
+    oblast: Annotated[Optional[str], Field(description="Ограничить областью (название или id). Пусто — вся страна.")] = None,
+) -> dict:
+    """Рейтинг районов Беларуси по урбанизации, возрастным группам или коэффициенту демографической нагрузки."""
+    return tools.rank_demographics(metric, year, top_n, order, oblast)
+
+
 @mcp.tool(description=(
     "Запасной инструмент: один read-only SQL-запрос (SELECT / WITH) к базе, если остальные инструменты не подходят "
     "(нестандартные агрегаты, фильтры, соединения). Лимит строк и времени. Предпочитайте специализированные инструменты.\n\n"

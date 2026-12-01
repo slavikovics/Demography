@@ -40,9 +40,9 @@ ADDITIVE_CODES = set(INDICATORS) - RATE_CODES - {DENSITY_CODE}
 FORECAST_MODELS = ('prophet', 'linear', 'exponential')
 
 # Последний год опубликованных данных: дальше значения — прогноз
-LAST_HISTORICAL_POPULATION_YEAR = 2024
+LAST_HISTORICAL_POPULATION_YEAR = 2025
 LAST_HISTORICAL_INDICATOR_YEAR = 2025
-FORECAST_END_YEAR = 2034
+FORECAST_END_YEAR = 2035
 
 # (id города областного подчинения, id района, в который он прибавляется)
 REGIONAL_CITY_PAIRS = [

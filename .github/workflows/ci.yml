@@ -19,7 +19,7 @@ jobs:
       - name: Run backend unit tests
         env:
           PYTHONPATH: data
-        run: pytest data/tests/test_api.py data/tests/test_forecast_and_parser.py -v
+        run: pytest data/tests/test_api.py data/tests/test_forecast_and_parser.py data/tests/test_mcp_demographics.py -v
 
   frontend-tests-and-build:
     runs-on: ubuntu-latest
