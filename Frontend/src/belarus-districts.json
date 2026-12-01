@@ -59526,10 +59526,10 @@
     {
       "type": "Feature",
       "properties": {
-        "shapeName": "Kletsk district",
-        "shapeNameRu": "Клецкий",
+        "shapeName": "Glusk district",
+        "shapeNameRu": "Глусский",
         "shapeISO": "",
-        "regionId": 919182,
+        "regionId": 919205,
         "shapeID": "67162791B26256964844328",
         "shapeGroup": "BLR",
         "shapeType": "ADM2"
