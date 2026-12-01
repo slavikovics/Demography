@@ -7,7 +7,15 @@ import YearSlider from './YearSlider';
 import { useChat } from './useChat';
 import belarusGeoJson from './belarus-districts.json';
 import { LANGUAGES, createT } from './i18n';
-import { apiUrl, MAX_YEAR, MIN_YEAR, MODELS, POPULATION, lastHistoricalYear } from './config';
+import {
+  apiUrl,
+  isDerivedMetric,
+  MAX_YEAR,
+  MIN_YEAR,
+  MODELS,
+  POPULATION,
+  lastHistoricalYear,
+} from './config';
 import { useFetchJson, useIndicators, usePersistentState } from './hooks';
 
 // страница чата подгружается при первом открытии: markdown-библиотеки не нужны карте и таблице
@@ -24,6 +32,7 @@ function App() {
   const [storedIndicator, setIndicator] = usePersistentState('demography.indicator', POPULATION);
   const [storedTab, setTab] = usePersistentState('demography.tab', 'map');
   const [year, setYear] = useState(2025);
+  const [selectedRegionId, setSelectedRegionId] = useState(null);
 
   const indicators = useIndicators();
   const metadata = useFetchJson(`${apiUrl}/metadata/`);
@@ -32,6 +41,7 @@ function App() {
   const availableModels = metadata.data?.forecast_models?.length
     ? metadata.data.forecast_models
     : MODELS;
+  const regions = metadata.data?.regions || [];
 
   const language = pick(storedLanguage, LANGUAGES.map((item) => item.value), 'russian');
   const model = pick(storedModel, availableModels, availableModels[0] || 'prophet');
@@ -44,7 +54,7 @@ function App() {
   }, [metadata.data, minYear, maxYear]);
 
   // пока список показателей не загружен, сохранённый выбор принимается как есть
-  const indicator = indicators.length === 0 || storedIndicator === POPULATION
+  const indicator = indicators.length === 0 || isDerivedMetric(storedIndicator)
     || indicators.some((item) => item.code === storedIndicator)
     ? storedIndicator
     : POPULATION;
@@ -60,13 +70,18 @@ function App() {
   }, [language, t]);
 
   // что показывается в выбранном году: данные Белстата или прогноз модели
-  const lastYear = indicator === POPULATION && metadata.data?.max_historical_year
+  const lastYear = isDerivedMetric(indicator) && metadata.data?.max_historical_year
     ? metadata.data.max_historical_year
     : lastHistoricalYear(indicator);
   const isForecast = year > lastYear;
   const source = {
     isForecast,
     label: isForecast ? t('source.forecast') : t('source.historical'),
+  };
+
+  const handleSelectTerritoryFromTable = (territoryId) => {
+    setSelectedRegionId(territoryId);
+    setTab('map');
   };
 
   return (
@@ -77,6 +92,7 @@ function App() {
         onLanguageChange={setLanguage}
         model={model}
         onModelChange={setModel}
+        availableModels={availableModels}
         tab={tab}
         onTabChange={setTab}
         indicators={indicators}
@@ -90,11 +106,15 @@ function App() {
             t={t}
             geoJson={belarusGeoJson}
             year={year}
+            maxHistoricalYear={lastYear}
             model={model}
+            availableModels={availableModels}
             language={language}
             indicators={indicators}
             indicator={indicator}
             source={source}
+            selectedRegionId={selectedRegionId}
+            onSelectRegion={setSelectedRegionId}
           />
         )}
         {tab === 'table' && (
@@ -105,6 +125,8 @@ function App() {
             model={model}
             indicators={indicators}
             indicator={indicator}
+            regions={regions}
+            onSelectTerritory={handleSelectTerritoryFromTable}
           />
         )}
         {tab === 'chat' && (

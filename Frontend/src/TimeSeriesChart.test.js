@@ -1,16 +1,16 @@
-import React from "react";
-import { render, screen } from "@testing-library/react";
-import TimeSeriesChart from "./TimeSeriesChart";
-import { getTranslations } from "./i18n/translations";
+import React from 'react';
+import { render, screen } from '@testing-library/react';
+import TimeSeriesChart from './TimeSeriesChart';
+import { createT } from './i18n';
 
-describe("TimeSeriesChart", () => {
-  const t = getTranslations("english");
+describe('TimeSeriesChart', () => {
+  const t = createT('english');
 
-  test("renders SVG chart and active year legend", () => {
+  test('renders SVG chart and active year legend', () => {
     const seriesList = [
       {
-        key: "historical",
-        label: "Historical",
+        key: 'historical',
+        label: 'Historical',
         points: [
           { year: 2022, people: 100000 },
           { year: 2023, people: 99500 },
@@ -20,8 +20,8 @@ describe("TimeSeriesChart", () => {
         dashed: false,
       },
       {
-        key: "prophet",
-        label: "Prophet",
+        key: 'prophet',
+        label: 'Prophet',
         points: [
           { year: 2024, people: 99000 },
           { year: 2025, people: 98500, people_lower: 97000, people_upper: 100000 },
@@ -40,12 +40,12 @@ describe("TimeSeriesChart", () => {
       />
     );
 
-    expect(screen.getByRole("img")).toBeInTheDocument();
-    expect(screen.getByText("2024:")).toBeInTheDocument();
+    expect(screen.getByRole('img')).toBeInTheDocument();
+    expect(screen.getByText('2024:')).toBeInTheDocument();
   });
 
-  test("renders empty state when seriesList is empty", () => {
+  test('renders empty state when seriesList is empty', () => {
     render(<TimeSeriesChart seriesList={[]} selectedYear={2024} t={t} />);
-    expect(screen.getByText(t.noData)).toBeInTheDocument();
+    expect(screen.getByText(t('panel.trendEmpty'))).toBeInTheDocument();
   });
 });

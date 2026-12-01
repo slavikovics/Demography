@@ -460,6 +460,19 @@
 .urban-stat__value--rural { color: #15803d; }
 .urban-stat__share { font-size: 0.72rem; color: #475569; font-weight: 600; }
 
+.pop-trend-block {
+  border-top: 1px solid #e2e8f0;
+  padding-top: 10px;
+}
+
+.pop-trend-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
 /* ---------- адаптивность ---------- */
 
 @media (max-width: 980px) {

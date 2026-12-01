@@ -32,15 +32,15 @@ function ExternalIcon() {
 }
 
 export default function Header({
-  t, language, onLanguageChange, model, onModelChange, tab, onTabChange,
-  indicators, indicator, onIndicatorChange,
+  t, language, onLanguageChange, model, onModelChange, availableModels = MODELS,
+  tab, onTabChange, indicators, indicator, onIndicatorChange,
 }) {
   const indicatorOptions = useMemo(
     () => buildIndicatorOptions(indicators, language, t),
     [indicators, language, t]
   );
 
-  const modelOptions = MODELS.map((value) => ({ value, label: t(`model.${value}`) }));
+  const modelOptions = availableModels.map((value) => ({ value, label: t(`model.${value}`) }));
   const languageOptions = LANGUAGES.map(({ value, label }) => ({ value, label }));
 
   const tabs = [

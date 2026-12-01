@@ -69,8 +69,9 @@ function IndicatorBlock({ t, language, info, territoryId, regionIds, showTrend, 
   const value = info.values[territoryId];
   const republic = info.values[BELARUS_ID];
   const rank = regionIds && territoryId !== BELARUS_ID ? computeRank(info.values, territoryId, regionIds) : null;
-  const series = useIndicatorSeries(showTrend ? info.code : null, territoryId, model);
-  const missing = info.noData || value === undefined;
+  const canShowSeries = showTrend && !info.isDerived;
+  const series = useIndicatorSeries(canShowSeries ? info.code : null, territoryId, model);
+  const missing = info.noData || value === undefined || value === null;
   const format = info.signed ? formatSigned : formatNumber;
   const tone = info.signed && !missing ? (value > 0 ? 'positive' : value < 0 ? 'negative' : '') : '';
 
@@ -99,7 +100,7 @@ function IndicatorBlock({ t, language, info, territoryId, regionIds, showTrend, 
         </dl>
       )}
 
-      {showTrend && (
+      {canShowSeries && (
         <div className="indicator-card__trend">
           <div className="section-label">{t('panel.trend')}</div>
           {series.loading ? (

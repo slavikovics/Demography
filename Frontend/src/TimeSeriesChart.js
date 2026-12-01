@@ -1,40 +1,34 @@
-import React, { useMemo, useState } from "react";
-import { getModelLabel } from "./i18n/translations";
+import React, { useMemo, useState } from 'react';
 
 const MODEL_COLORS = {
-  historical: "#1e3a8a",
-  prophet: "#0ea5e9",
-  linear: "#f59e0b",
-  exponential: "#10b981",
+  historical: '#1e3a8a',
+  prophet: '#0ea5e9',
+  linear: '#f59e0b',
+  exponential: '#10b981',
 };
 
-const COMPARE_PALETTE = ["#2563eb", "#dc2626", "#16a34a", "#9333ea"];
+const COMPARE_PALETTE = ['#2563eb', '#dc2626', '#16a34a', '#9333ea'];
 
 function formatCompact(val, isRelative) {
-  if (val === null || val === undefined) return "—";
+  if (val === null || val === undefined) return '—';
   if (isRelative) return `${val.toFixed(1)}%`;
   if (Math.abs(val) >= 1_000_000) return `${(val / 1_000_000).toFixed(2)}M`;
   if (Math.abs(val) >= 1_000) return `${Math.round(val / 1_000)}k`;
   return String(Math.round(val));
 }
 
-/**
- * Clean responsive SVG line chart supporting:
- * 1) Single-territory historical + selected model (or all models) + confidence band
- * 2) Multi-territory comparison (absolute or indexed to base year = 100%)
- */
 export default function TimeSeriesChart({
   seriesList,
   selectedYear,
-  maxHistoricalYear = 2024,
+  maxHistoricalYear = 2025,
   isRelative = false,
   t,
 }) {
   const [hoveredYear, setHoveredYear] = useState(null);
 
   const width = 420;
-  const height = 210;
-  const pad = { top: 16, right: 16, bottom: 28, left: 48 };
+  const height = 200;
+  const pad = { top: 14, right: 14, bottom: 26, left: 46 };
   const innerW = width - pad.left - pad.right;
   const innerH = height - pad.top - pad.bottom;
 
@@ -48,10 +42,8 @@ export default function TimeSeriesChart({
       const baseVal = sorted.find((p) => p.people > 0)?.people || 1;
       const pts = sorted.map((p) => {
         const y = isRelative ? (p.people / baseVal) * 100 : p.people;
-        const yLo =
-          !isRelative && p.people_lower != null ? p.people_lower : null;
-        const yHi =
-          !isRelative && p.people_upper != null ? p.people_upper : null;
+        const yLo = !isRelative && p.people_lower != null ? p.people_lower : null;
+        const yHi = !isRelative && p.people_upper != null ? p.people_upper : null;
         yearSet.add(p.year);
         if (y < lo) lo = y;
         if (y > hi) hi = y;
@@ -84,7 +76,7 @@ export default function TimeSeriesChart({
   }, [seriesList, isRelative]);
 
   if (allYears.length === 0) {
-    return <div className="chart-empty">{t.noData}</div>;
+    return <div className="empty-note">{t('panel.trendEmpty')}</div>;
   }
 
   const minYear = allYears[0];
@@ -103,19 +95,19 @@ export default function TimeSeriesChart({
 
   const buildPath = (pts) =>
     pts
-      .map((p, idx) => `${idx === 0 ? "M" : "L"}${xScale(p.year).toFixed(1)},${yScale(p.value).toFixed(1)}`)
-      .join(" ");
+      .map((p, idx) => `${idx === 0 ? 'M' : 'L'}${xScale(p.year).toFixed(1)},${yScale(p.value).toFixed(1)}`)
+      .join(' ');
 
   const buildBandPath = (pts) => {
     const withBounds = pts.filter((p) => p.lower !== null && p.upper !== null);
     if (withBounds.length < 2) return null;
     const top = withBounds
-      .map((p, i) => `${i === 0 ? "M" : "L"}${xScale(p.year).toFixed(1)},${yScale(p.upper).toFixed(1)}`)
-      .join(" ");
+      .map((p, i) => `${i === 0 ? 'M' : 'L'}${xScale(p.year).toFixed(1)},${yScale(p.upper).toFixed(1)}`)
+      .join(' ');
     const bottom = [...withBounds]
       .reverse()
       .map((p) => `L${xScale(p.year).toFixed(1)},${yScale(p.lower).toFixed(1)}`)
-      .join(" ");
+      .join(' ');
     return `${top} ${bottom} Z`;
   };
 
@@ -131,10 +123,9 @@ export default function TimeSeriesChart({
         viewBox={`0 0 ${width} ${height}`}
         className="timeseries-svg"
         role="img"
-        aria-label={t.dynamicsTitle}
+        aria-label={t('panel.populationDynamics')}
         onMouseLeave={() => setHoveredYear(null)}
       >
-        {/* Horizontal grid lines */}
         {yTicks.map((tick, idx) => {
           const y = yScale(tick);
           return (
@@ -160,7 +151,6 @@ export default function TimeSeriesChart({
           );
         })}
 
-        {/* Forecast background shading */}
         {forecastBoundaryX !== null && (
           <>
             <rect
@@ -183,21 +173,12 @@ export default function TimeSeriesChart({
           </>
         )}
 
-        {/* Confidence bands */}
         {normalizedSeries.map((s) => {
           const band = buildBandPath(s.points);
           if (!band) return null;
-          return (
-            <path
-              key={`${s.key}-band`}
-              d={band}
-              fill={s.color}
-              opacity="0.16"
-            />
-          );
+          return <path key={`${s.key}-band`} d={band} fill={s.color} opacity="0.16" />;
         })}
 
-        {/* Lines */}
         {normalizedSeries.map((s) => (
           <path
             key={s.key}
@@ -205,11 +186,10 @@ export default function TimeSeriesChart({
             fill="none"
             stroke={s.color}
             strokeWidth={s.isPrimary ? 2.4 : 1.8}
-            strokeDasharray={s.dashed ? "5 3" : undefined}
+            strokeDasharray={s.dashed ? '5 3' : undefined}
           />
         ))}
 
-        {/* Active / selected year vertical indicator */}
         {activeYear >= minYear && activeYear <= maxYear && (
           <line
             x1={xScale(activeYear)}
@@ -223,7 +203,6 @@ export default function TimeSeriesChart({
           />
         )}
 
-        {/* Active year points */}
         {normalizedSeries.map((s) => {
           const pt = s.points.find((p) => p.year === activeYear);
           if (!pt) return null;
@@ -240,7 +219,6 @@ export default function TimeSeriesChart({
           );
         })}
 
-        {/* X axis ticks */}
         {xTicks.map((yr) => (
           <text
             key={yr}
@@ -254,7 +232,6 @@ export default function TimeSeriesChart({
           </text>
         ))}
 
-        {/* Invisible hover columns for smooth year inspection */}
         {allYears.map((yr) => {
           const colW = innerW / Math.max(1, allYears.length);
           return (
@@ -271,7 +248,6 @@ export default function TimeSeriesChart({
         })}
       </svg>
 
-      {/* Legend & readout for active year */}
       <div className="chart-legend">
         <span className="chart-active-year">{activeYear}:</span>
         {normalizedSeries.map((s) => {
@@ -280,16 +256,11 @@ export default function TimeSeriesChart({
             ? isRelative
               ? `${pt.value.toFixed(1)}%`
               : pt.people.toLocaleString()
-            : "—";
+            : '—';
           return (
             <span key={s.key} className="chart-legend-item">
-              <span
-                className="chart-legend-swatch"
-                style={{ backgroundColor: s.color }}
-              />
-              <span className="chart-legend-label">
-                {s.label || getModelLabel(s.key, t)}:
-              </span>
+              <span className="chart-legend-swatch" style={{ backgroundColor: s.color }} />
+              <span>{s.label || t(`model.${s.key}`)}:</span>
               <strong>{valText}</strong>
             </span>
           );

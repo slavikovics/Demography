@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState } from 'react';
 
 /**
  * Horizontal two-sided SVG population pyramid (Males left, Females right).
@@ -23,7 +23,7 @@ export default function AgePyramidChart({ cohorts, t }) {
   );
 
   if (!ordered.length) {
-    return <div className="chart-empty">{t.noBreakdownData}</div>;
+    return <div className="empty-note">{t('panel.noBreakdown')}</div>;
   }
 
   const rowH = 14;
@@ -45,10 +45,9 @@ export default function AgePyramidChart({ cohorts, t }) {
         viewBox={`0 0 ${width} ${height}`}
         className="pyramid-svg"
         role="img"
-        aria-label={t.agePyramidTitle}
+        aria-label={t('panel.agePyramid')}
         onMouseLeave={() => setHoveredIdx(null)}
       >
-        {/* Column headers */}
         <text
           x={centerLeft - 6}
           y="11"
@@ -57,7 +56,7 @@ export default function AgePyramidChart({ cohorts, t }) {
           fontWeight="700"
           fill="#2563eb"
         >
-          {t.male}
+          {t('panel.male')}
         </text>
         <text
           x={centerRight + 6}
@@ -67,7 +66,7 @@ export default function AgePyramidChart({ cohorts, t }) {
           fontWeight="700"
           fill="#db2777"
         >
-          {t.female}
+          {t('panel.female')}
         </text>
 
         {ordered.map((cohort, idx) => {
@@ -80,7 +79,7 @@ export default function AgePyramidChart({ cohorts, t }) {
             <g
               key={cohort.age_group}
               onMouseEnter={() => setHoveredIdx(idx)}
-              style={{ cursor: "pointer" }}
+              style={{ cursor: 'pointer' }}
             >
               {isHovered && (
                 <rect
@@ -97,7 +96,7 @@ export default function AgePyramidChart({ cohorts, t }) {
                 y={y + (rowH - barH) / 2}
                 width={Math.max(1, mW)}
                 height={barH}
-                fill={isHovered ? "#1d4ed8" : "#3b82f6"}
+                fill={isHovered ? '#1d4ed8' : '#3b82f6'}
                 rx="2"
               />
               <text
@@ -105,7 +104,7 @@ export default function AgePyramidChart({ cohorts, t }) {
                 y={y + rowH / 2 + 3}
                 textAnchor="middle"
                 fontSize="8.5"
-                fontWeight={isHovered ? "700" : "600"}
+                fontWeight={isHovered ? '700' : '600'}
                 fill="#334155"
               >
                 {cohort.label}
@@ -115,7 +114,7 @@ export default function AgePyramidChart({ cohorts, t }) {
                 y={y + (rowH - barH) / 2}
                 width={Math.max(1, fW)}
                 height={barH}
-                fill={isHovered ? "#be185d" : "#ec4899"}
+                fill={isHovered ? '#be185d' : '#ec4899'}
                 rx="2"
               />
             </g>
@@ -126,19 +125,19 @@ export default function AgePyramidChart({ cohorts, t }) {
       <div className="pyramid-readout">
         {active ? (
           <>
-            <strong>{active.label}:</strong>{" "}
+            <strong>{active.label}:</strong>{' '}
             <span className="gender-male">
-              {t.male}: {active.males.toLocaleString()}
-            </span>{" "}
-            ·{" "}
+              {t('panel.male')}: {active.males.toLocaleString()}
+            </span>{' '}
+            ·{' '}
             <span className="gender-female">
-              {t.female}: {active.females.toLocaleString()}
-            </span>{" "}
+              {t('panel.female')}: {active.females.toLocaleString()}
+            </span>{' '}
             ({totalPop > 0 ? (((active.males + active.females) / totalPop) * 100).toFixed(1) : 0}%)
           </>
         ) : (
           <span>
-            {t.total}: <strong>{totalPop.toLocaleString()}</strong>
+            {t('panel.total')}: <strong>{totalPop.toLocaleString()}</strong>
           </span>
         )}
       </div>

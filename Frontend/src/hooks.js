@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { apiUrl, POPULATION } from './config';
+import { apiUrl, isDerivedMetric } from './config';
 
 // Состояние, которое помнит выбор пользователя между сессиями (если localStorage доступен)
 export function usePersistentState(key, initialValue) {
@@ -66,7 +66,7 @@ export function useIndicators() {
 
 // Значения показателя по всем территориям за год: { values: {id: value}, unit, noData, loading, error }
 export function useIndicatorValues(indicatorCode, year, model) {
-  const active = indicatorCode && indicatorCode !== POPULATION;
+  const active = indicatorCode && !isDerivedMetric(indicatorCode);
   const url = active ? `${apiUrl}/indicators/${indicatorCode}/?year=${year}&model=${model}` : null;
   const { data, loading, error, noData, reload } = useFetchJson(url);
 
@@ -79,6 +79,13 @@ export function useIndicatorValues(indicatorCode, year, model) {
   return { values, unit: data?.[0]?.unit || '', noData, loading, error, reload };
 }
 
+// Сводка по всем районам/областям для населения и производных метрик (урбанизация, старение, нагрузка, прирост)
+export function useMapSummary(enabled, year, model, level = 'district') {
+  const url = enabled ? `${apiUrl}/map/summary/?year=${year}&model=${model}&level=${level}` : null;
+  const { data, loading, error, noData, reload } = useFetchJson(url);
+  return { rows: data || [], loading, error, noData, reload };
+}
+
 export function usePopulation(territoryId, year, model) {
   const url = territoryId ? `${apiUrl}/population/?territory_id=${territoryId}&year=${year}&model=${model}` : null;
   const { data, loading, error, noData } = useFetchJson(url);
@@ -87,7 +94,7 @@ export function usePopulation(territoryId, year, model) {
 
 // Ряд показателя для района: исторические значения и прогноз выбранной модели
 export function useIndicatorSeries(indicatorCode, territoryId, model) {
-  const active = indicatorCode && indicatorCode !== POPULATION && territoryId;
+  const active = indicatorCode && !isDerivedMetric(indicatorCode) && territoryId;
   const base = `${apiUrl}/indicators/${indicatorCode}/series/?territory_id=${territoryId}`;
   const history = useFetchJson(active ? `${base}&model=historical` : null);
   const forecast = useFetchJson(active ? `${base}&model=${model}` : null);
