@@ -22,6 +22,8 @@ REGIONAL_CITY_TO_DISTRICT_PAIRS: List[Tuple[int, int]] = [
     (919224, 919215),  # г. Могилев -> Могилевский
 ]
 
+WORKING_AGE_GROUPS = ("under working age", "working age", "over working age")
+
 
 def get_territories() -> List[Territory]:
     dataflow = get_datastructures()
@@ -47,46 +49,109 @@ def _build_record_index(
     }
 
 
+def fill_missing_working_age_records(
+    population_records: List[PopulationRecord],
+    record_index: Optional[Dict[tuple, PopulationRecord]] = None,
+) -> int:
+    """
+    Belstat occasionally omits one of the three exhaustive working-age groups
+    (under/working/over) for specific territories. Since the three groups sum
+    exactly to 'By all age', recover any single missing group cleanly.
+    """
+    index = record_index if record_index is not None else _build_record_index(population_records)
+    totals = [r for r in population_records if r.age_group == "By all age"]
+    added = 0
+
+    for total_rec in totals:
+        present = {}
+        missing_groups = []
+        for grp in WORKING_AGE_GROUPS:
+            key = (
+                total_rec.territory_id,
+                total_rec.year,
+                total_rec.gender,
+                grp,
+                total_rec.type_of_area,
+            )
+            rec = index.get(key)
+            if rec is not None:
+                present[grp] = rec.people
+            else:
+                missing_groups.append((grp, key))
+
+        if len(missing_groups) == 1 and len(present) == 2:
+            grp_name, key = missing_groups[0]
+            inferred = total_rec.people - sum(present.values())
+            if inferred >= 0:
+                new_rec = PopulationRecord(
+                    territory_id=total_rec.territory_id,
+                    gender=total_rec.gender,
+                    people=inferred,
+                    year=total_rec.year,
+                    age_group=grp_name,
+                    type_of_area=total_rec.type_of_area,
+                    model=total_rec.model,
+                )
+                population_records.append(new_rec)
+                index[key] = new_rec
+                added += 1
+
+    if added:
+        logger.info("Recovered %d single-missing working-age records from exact totals", added)
+    return added
+
+
 def insert_regional_city_to_district(
     population_records: List[PopulationRecord],
     city_id: int,
     district_id: int,
     record_index: Optional[Dict[tuple, PopulationRecord]] = None,
 ):
+    """
+    Add every record belonging to a regional-subordination city into its
+    surrounding district. If the district lacks a corresponding slice (e.g.
+    purely rural Mogilev/Bobruysk districts have no 'Urban area' row of their
+    own), create the district row directly from the city record.
+    """
     index = record_index if record_index is not None else _build_record_index(population_records)
-    district_records = [r for r in population_records if r.territory_id == district_id]
+    city_records = [r for r in population_records if r.territory_id == city_id]
 
-    for district_record in district_records:
+    for city_record in city_records:
         key = (
-            city_id,
-            district_record.year,
-            district_record.gender,
-            district_record.age_group,
-            district_record.type_of_area,
+            district_id,
+            city_record.year,
+            city_record.gender,
+            city_record.age_group,
+            city_record.type_of_area,
         )
-        city_record = index.get(key)
-        if city_record is None:
-            if district_record.type_of_area != "Rural area":
-                logger.warning(
-                    "Missing city record %s for district %s (year=%s, gender=%s, age=%s, area=%s)",
-                    city_id,
-                    district_id,
-                    district_record.year,
-                    district_record.gender,
-                    district_record.age_group,
-                    district_record.type_of_area,
-                )
-            continue
-
-        district_record.people += city_record.people
+        district_record = index.get(key)
+        if district_record is not None:
+            district_record.people += city_record.people
+        else:
+            created = PopulationRecord(
+                territory_id=district_id,
+                gender=city_record.gender,
+                people=city_record.people,
+                year=city_record.year,
+                age_group=city_record.age_group,
+                type_of_area=city_record.type_of_area,
+                model=city_record.model,
+            )
+            population_records.append(created)
+            index[key] = created
 
 
 def process_regional_cities(population_records: List[PopulationRecord]):
     record_index = _build_record_index(population_records)
+    # First recover any missing working-age cell on raw Belstat territories
+    fill_missing_working_age_records(population_records, record_index=record_index)
+    # Then merge regional cities into surrounding districts (including urban-only slices)
     for city_id, district_id in REGIONAL_CITY_TO_DISTRICT_PAIRS:
         insert_regional_city_to_district(
             population_records, city_id, district_id, record_index=record_index
         )
+    # Run once more after merges in case a merged district still had one missing cell
+    fill_missing_working_age_records(population_records, record_index=record_index)
 
 
 def get_populations(years=None) -> List[PopulationRecord]:

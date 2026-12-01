@@ -1,4 +1,7 @@
-from belstat_parser.parser import insert_regional_city_to_district
+from belstat_parser.parser import (
+    fill_missing_working_age_records,
+    insert_regional_city_to_district,
+)
 from data_storage.database import DemographyDatabase
 from forecasts.population_forecast import (
     evaluate_models_backtest,
@@ -45,6 +48,46 @@ def test_insert_regional_city_adds_city_population():
     ]
     insert_regional_city_to_district(records, city_id=919093, district_id=919075)
     assert records[0].people == 200000
+
+
+def test_insert_regional_city_creates_missing_urban_slice_on_rural_district():
+    records = [
+        PopulationRecord(
+            territory_id=919215,
+            gender="Total",
+            people=38961,
+            year=2025,
+            age_group="By all age",
+            type_of_area="Rural area",
+        ),
+        PopulationRecord(
+            territory_id=919224,
+            gender="Total",
+            people=352893,
+            year=2025,
+            age_group="By all age",
+            type_of_area="Urban area",
+        ),
+    ]
+    insert_regional_city_to_district(records, city_id=919224, district_id=919215)
+    urban = [
+        r for r in records if r.territory_id == 919215 and r.type_of_area == "Urban area"
+    ]
+    assert len(urban) == 1
+    assert urban[0].people == 352893
+
+
+def test_fill_missing_working_age_recovers_exact_third_group():
+    records = [
+        PopulationRecord(territory_id=919126, gender="Total", people=568840, year=2025, age_group="By all age", type_of_area="By all types"),
+        PopulationRecord(territory_id=919126, gender="Total", people=91658, year=2025, age_group="under working age", type_of_area="By all types"),
+        PopulationRecord(territory_id=919126, gender="Total", people=339576, year=2025, age_group="working age", type_of_area="By all types"),
+    ]
+    added = fill_missing_working_age_records(records)
+    assert added == 1
+    over = [r for r in records if r.age_group == "over working age"]
+    assert len(over) == 1
+    assert over[0].people == 568840 - 91658 - 339576
 
 
 def test_linear_forecast_clamps_non_negative_and_reconciles_total():

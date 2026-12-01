@@ -59,6 +59,11 @@ function App() {
         setYear((prev) =>
           Math.min(data.max_year, Math.max(data.min_year, prev))
         );
+        if (data.forecast_models && data.forecast_models.length > 0) {
+          setSelectedModel((prev) =>
+            data.forecast_models.includes(prev) ? prev : data.forecast_models[0]
+          );
+        }
       })
       .catch((err) => {
         if (err.name !== "AbortError") {
