@@ -1,242 +1,450 @@
-from typing import List
-import pandas as pd
+import concurrent.futures
+import logging
+import math
+from typing import Dict, List, Optional, Tuple
+
 import numpy as np
-import concurrent.futures # Импорт для многопоточности
-from prophet import Prophet
-from sklearn.linear_model import LinearRegression
-from statsmodels.tsa.holtwinters import ExponentialSmoothing
+import pandas as pd
+
 from data_storage.database import DemographyDatabase
 from models.population_record import PopulationRecord
 
-def create_prophet_forecast(db, territory_id, gender='Total', years_to_forecast=10, start_year=2015, end_year=2024):
-    """Прогноз с использованием Prophet"""
-    historical_data = []
-    for year in range(start_year, end_year + 1):
-        population_data = db.get_population_by_territory_and_year(territory_id, year)
-        if population_data:
-            for population_record in population_data:
-                population = PopulationRecord.from_tuple(population_record)
-                if population.gender == gender and population.model == 'historical':
-                    # Prophet ожидает дату, используем строку года
-                    historical_data.append({'ds': str(year), 'y': population.people})
-                    break
+logger = logging.getLogger(__name__)
 
-    if len(historical_data) < 3:
-        # print(f"Not enough data for territory {territory_id} for Prophet") # Логируем в worker-функции
+DEFAULT_MODEL_TYPES = ("prophet", "linear", "exponential")
+Z_SCORE_80 = 1.2816  # 80% prediction interval to match Prophet default interval_width=0.8
+
+
+def _get_historical_series(
+    db: DemographyDatabase,
+    territory_id: int,
+    gender: str = "Total",
+    start_year: Optional[int] = None,
+    end_year: Optional[int] = None,
+) -> List[Tuple[int, int]]:
+    rows = db.get_population_timeseries(
+        territory_id=territory_id,
+        gender=gender,
+        model="historical",
+    )
+    series = []
+    for row in rows:
+        if row["model"] != "historical":
+            continue
+        yr = int(row["year"])
+        if start_year is not None and yr < start_year:
+            continue
+        if end_year is not None and yr > end_year:
+            continue
+        series.append((yr, int(row["people"])))
+    series.sort(key=lambda item: item[0])
+    return series
+
+
+def _predict_prophet(
+    series: List[Tuple[int, int]], years_to_forecast: int, last_year: int
+) -> Optional[pd.DataFrame]:
+    if len(series) < 3:
         return None
+    from prophet import Prophet
 
-    df = pd.DataFrame(historical_data)
-    # Prophet ожидает формат даты, временно добавляем день/месяц для совместимости
-    df['ds'] = pd.to_datetime(df['ds'].astype(str) + '-01-01')
-
+    df = pd.DataFrame(
+        {"ds": pd.to_datetime([f"{y}-01-01" for y, _ in series]), "y": [v for _, v in series]}
+    )
     model = Prophet(
-        yearly_seasonality=False, # Убираем сезонность, так как данные годовые
+        yearly_seasonality=False,
+        weekly_seasonality=False,
+        daily_seasonality=False,
         changepoint_prior_scale=0.05,
-        seasonality_prior_scale=10.0
     )
     model.fit(df)
 
-    future_dates = [pd.to_datetime(str(end_year + i) + '-01-01') for i in range(1, years_to_forecast + 1)]
-    future = pd.DataFrame({'ds': future_dates})
-
+    future_years = [last_year + i for i in range(1, years_to_forecast + 1)]
+    future = pd.DataFrame({"ds": pd.to_datetime([f"{y}-01-01" for y in future_years])})
     forecast = model.predict(future)
 
-    # Возвращаем год в виде строки
-    forecast['ds'] = forecast['ds'].dt.year.astype(str)
-
-    return forecast[['ds', 'yhat', 'yhat_lower', 'yhat_upper']]
-
-def create_linear_forecast(db, territory_id, gender='Total', years_to_forecast=10, start_year=2015, end_year=2024):
-    """Прогноз с использованием линейной регрессии"""
-    historical_data = []
-    for year in range(start_year, end_year + 1):
-        population_data = db.get_population_by_territory_and_year(territory_id, year)
-        if population_data:
-            for population_record in population_data:
-                population = PopulationRecord.from_tuple(population_record)
-                if population.gender == gender and population.model == 'historical':
-                    historical_data.append({'year': year, 'population': population.people})
-                    break
-
-    if len(historical_data) < 2:
-        # print(f"Not enough data for territory {territory_id} for Linear Regression") # Логируем в worker-функции
-        return None
-
-    df = pd.DataFrame(historical_data)
-    df = df.sort_values('year')
-
-    X = df['year'].values.reshape(-1, 1)
-    y = df['population'].values
-
-    model = LinearRegression()
-    model.fit(X, y)
-
-    future_years = np.array([end_year + i for i in range(1, years_to_forecast + 1)]).reshape(-1, 1)
-    y_pred = model.predict(future_years)
-
-    # Линейная регрессия не дает интервалов, используем предсказанные значения
-    forecast_df = pd.DataFrame({
-        'ds': [str(year) for year in future_years.flatten()],
-        'yhat': y_pred,
-        'yhat_lower': y_pred,
-        'yhat_upper': y_pred
-    })
-
-    return forecast_df
-
-def create_exponential_forecast(db, territory_id, gender='Total', years_to_forecast=10, start_year=2015, end_year=2024):
-    """Прогноз с использованием экспоненциального сглаживания"""
-    historical_data = []
-    for year in range(start_year, end_year + 1):
-        population_data = db.get_population_by_territory_and_year(territory_id, year)
-        if population_data:
-            for population_record in population_data:
-                population = PopulationRecord.from_tuple(population_record)
-                if population.gender == gender and population.model == 'historical':
-                    historical_data.append({'year': year, 'population': population.people})
-                    break
-
-    if len(historical_data) < 3:
-        # print(f"Not enough data for territory {territory_id} for Exponential Smoothing") # Логируем в worker-функции
-        return None
-
-    df = pd.DataFrame(historical_data)
-    df = df.sort_values('year')
-
-    population_series = df['population'].values
-
-    try:
-        # Используем Triple Exponential Smoothing (ETS) с аддитивным трендом
-        # Убираем сезонность, так как данные годовые и короткие
-        model = ExponentialSmoothing(population_series, trend='add', seasonal=None, initialization_method="estimated")
-        model_fit = model.fit()
-        forecast = model_fit.forecast(steps=years_to_forecast)
-    except Exception as e:
-        # В случае ошибки (например, недостаточно точек для оценки)
-        print(f"Warning: Exponential Smoothing failed for {territory_id}. Using mean forecast. Error: {e}")
-        forecast = [np.mean(population_series)] * years_to_forecast
-
-    future_years = [end_year + i for i in range(1, years_to_forecast + 1)]
-
-    # Экспоненциальное сглаживание не дает интервалов, используем предсказанные значения
-    forecast_df = pd.DataFrame({
-        'ds': [str(year) for year in future_years],
-        'yhat': forecast,
-        'yhat_lower': forecast,
-        'yhat_upper': forecast
-    })
-
-    return forecast_df
-
-def create_population_forecast(db, territory_id, gender='Total', model_type='prophet', years_to_forecast=10, start_year=2015, end_year=2024):
-    """Основная функция для создания прогноза с выбором модели"""
-    if model_type == 'prophet':
-        return create_prophet_forecast(db, territory_id, gender, years_to_forecast, start_year, end_year)
-    elif model_type == 'linear':
-        return create_linear_forecast(db, territory_id, gender, years_to_forecast, start_year, end_year)
-    elif model_type == 'exponential':
-        return create_exponential_forecast(db, territory_id, gender, years_to_forecast, start_year, end_year)
-    else:
-        raise ValueError(f"Unknown model type: {model_type}")
-
-def forecast_to_population_records(territory_id: int, gender: str, forecast_df, model_type: str, age_group: str = 'By all age', type_of_area: str = 'By all types') -> List[PopulationRecord]:
-    """Конвертация прогноза в записи населения с указанием модели"""
-    population_records = []
-
-    for _, row in forecast_df.iterrows():
-        # Prophet возвращает год как строку или numpy.int64/int.
-        # Используем str() и срез [:4] для надежности, так как Prophet мог добавить время
-        year = int(str(row['ds'])[:4])
-
-        # Прогноз округляем и преобразуем в int
-        people = int(round(row['yhat']))
-
-        population_record = PopulationRecord(
-            territory_id=territory_id,
-            gender=gender,
-            people=people,
-            year=year,
-            age_group=age_group,
-            type_of_area=type_of_area,
-            model=model_type
-        )
-
-        population_records.append(population_record)
-
-    return population_records
-
-def save_forecast_to_db(db: DemographyDatabase, forecast, territory_id, gender, model_type):
-    """Сохранение прогноза в базу данных с указанием модели"""
-    population_records = forecast_to_population_records(
-        territory_id=territory_id,
-        gender=gender,
-        forecast_df=forecast,
-        model_type=model_type
+    return pd.DataFrame(
+        {
+            "year": future_years,
+            "yhat": np.maximum(0.0, forecast["yhat"].values),
+            "yhat_lower": np.maximum(0.0, forecast["yhat_lower"].values),
+            "yhat_upper": np.maximum(0.0, forecast["yhat_upper"].values),
+        }
     )
 
-    population_tuples = [record.to_tuple() for record in population_records]
 
-    # Для многопоточного режима лучше выводить только результат, а не весь DataFrame
-    # print(f'\n\n Forecast for: {territory_id} {gender} using {model_type}')
-    # print(forecast)
+def _predict_linear(
+    series: List[Tuple[int, int]], years_to_forecast: int, last_year: int
+) -> Optional[pd.DataFrame]:
+    if len(series) < 2:
+        return None
 
-    db.insert_population_records(population_tuples)
+    years = np.array([y for y, _ in series], dtype=float)
+    values = np.array([v for _, v in series], dtype=float)
+
+    # Ordinary least squares without requiring external sklearn if unavailable
+    slope, intercept = np.polyfit(years, values, 1)
+    fitted = slope * years + intercept
+    residuals = values - fitted
+    dof = max(1, len(years) - 2)
+    residual_std = float(np.sqrt(np.sum(residuals**2) / dof))
+    x_mean = float(np.mean(years))
+    sxx = float(np.sum((years - x_mean) ** 2)) or 1.0
+
+    future_years = np.array([last_year + i for i in range(1, years_to_forecast + 1)], dtype=float)
+    yhat = slope * future_years + intercept
+    se = residual_std * np.sqrt(1.0 + 1.0 / len(years) + ((future_years - x_mean) ** 2) / sxx)
+    margin = Z_SCORE_80 * se
+
+    return pd.DataFrame(
+        {
+            "year": [int(y) for y in future_years],
+            "yhat": np.maximum(0.0, yhat),
+            "yhat_lower": np.maximum(0.0, yhat - margin),
+            "yhat_upper": np.maximum(0.0, yhat + margin),
+        }
+    )
 
 
-def process_single_forecast(db: DemographyDatabase, territory_id: int, gender: str, model_type: str):
-    """Рабочая функция для создания и сохранения одного прогноза в многопоточном режиме."""
+def _predict_exponential(
+    series: List[Tuple[int, int]], years_to_forecast: int, last_year: int
+) -> Optional[pd.DataFrame]:
+    if len(series) < 3:
+        return None
+    from statsmodels.tsa.holtwinters import ExponentialSmoothing
+
+    values = np.array([v for _, v in series], dtype=float)
     try:
-        # Внимание: Если DemographyDatabase не является потокобезопасным,
-        # это может привести к проблемам. В идеале, экземпляр DB должен создаваться внутри
-        # каждого потока, но мы используем переданный экземпляр для сохранения структуры.
+        model = ExponentialSmoothing(
+            values,
+            trend="add",
+            damped_trend=True,
+            seasonal=None,
+            initialization_method="estimated",
+        )
+        model_fit = model.fit()
+        yhat = np.asarray(model_fit.forecast(steps=years_to_forecast), dtype=float)
+        resid_std = float(np.std(model_fit.resid, ddof=1)) if len(values) > 2 else 0.0
+    except Exception as exc:
+        logger.warning("Exponential smoothing failed (%s); falling back to mean.", exc)
+        yhat = np.full(years_to_forecast, float(np.mean(values)), dtype=float)
+        resid_std = float(np.std(values, ddof=1)) if len(values) > 1 else 0.0
 
-        forecast = create_population_forecast(db, territory_id, gender=gender, model_type=model_type)
-        if forecast is not None:
-            save_forecast_to_db(db, forecast, territory_id, gender, model_type)
-            return f"[{model_type}]: Успешно завершен прогноз для {territory_id}, {gender}"
-        else:
-            return f"[{model_type}]: Пропущен прогноз для {territory_id}, {gender}: Недостаточно данных."
-    except Exception as e:
-        return f'[{model_type}]: Ошибка при создании прогноза для {territory_id}, {gender}: {e}'
+    steps = np.arange(1, years_to_forecast + 1, dtype=float)
+    margin = Z_SCORE_80 * resid_std * np.sqrt(steps)
+    future_years = [last_year + i for i in range(1, years_to_forecast + 1)]
+
+    return pd.DataFrame(
+        {
+            "year": future_years,
+            "yhat": np.maximum(0.0, yhat),
+            "yhat_lower": np.maximum(0.0, yhat - margin),
+            "yhat_upper": np.maximum(0.0, yhat + margin),
+        }
+    )
 
 
-def build_population_forecasts_for_all_districts(model_types=None):
-    """Построение прогнозов для всех районов с использованием указанных моделей в многопоточном режиме."""
-    if model_types is None:
-        model_types = ['prophet', 'linear', 'exponential']
+def predict_series(
+    series: List[Tuple[int, int]],
+    model_type: str,
+    years_to_forecast: int = 10,
+    last_year: Optional[int] = None,
+) -> Optional[pd.DataFrame]:
+    if not series:
+        return None
+    end_yr = last_year if last_year is not None else series[-1][0]
+    if model_type == "prophet":
+        return _predict_prophet(series, years_to_forecast, end_yr)
+    if model_type == "linear":
+        return _predict_linear(series, years_to_forecast, end_yr)
+    if model_type == "exponential":
+        return _predict_exponential(series, years_to_forecast, end_yr)
+    raise ValueError(f"Unknown model type: {model_type}")
 
+
+def create_population_forecast(
+    db: DemographyDatabase,
+    territory_id: int,
+    gender: str = "Total",
+    model_type: str = "prophet",
+    years_to_forecast: int = 10,
+    start_year: Optional[int] = 2010,
+    end_year: Optional[int] = None,
+) -> Optional[pd.DataFrame]:
+    effective_end = end_year if end_year is not None else db.get_max_historical_year()
+    series = _get_historical_series(
+        db,
+        territory_id=territory_id,
+        gender=gender,
+        start_year=start_year,
+        end_year=effective_end,
+    )
+    return predict_series(
+        series,
+        model_type=model_type,
+        years_to_forecast=years_to_forecast,
+        last_year=effective_end,
+    )
+
+
+def forecast_to_population_records(
+    territory_id: int,
+    gender: str,
+    forecast_df: pd.DataFrame,
+    model_type: str,
+    age_group: str = "By all age",
+    type_of_area: str = "By all types",
+) -> List[PopulationRecord]:
+    records = []
+    for _, row in forecast_df.iterrows():
+        year_val = int(row["year"]) if "year" in row else int(str(row["ds"])[:4])
+        people = max(0, int(round(float(row["yhat"]))))
+        lower = (
+            max(0, int(round(float(row["yhat_lower"]))))
+            if "yhat_lower" in row and not pd.isna(row["yhat_lower"])
+            else people
+        )
+        upper = (
+            max(people, int(round(float(row["yhat_upper"]))))
+            if "yhat_upper" in row and not pd.isna(row["yhat_upper"])
+            else people
+        )
+        records.append(
+            PopulationRecord(
+                territory_id=territory_id,
+                gender=gender,
+                people=people,
+                year=year_val,
+                age_group=age_group,
+                type_of_area=type_of_area,
+                model=model_type,
+                people_lower=min(lower, people),
+                people_upper=max(upper, people),
+            )
+        )
+    return records
+
+
+def reconcile_gender_records(
+    territory_id: int,
+    model_type: str,
+    males_df: Optional[pd.DataFrame],
+    females_df: Optional[pd.DataFrame],
+    fallback_total_df: Optional[pd.DataFrame] = None,
+) -> List[PopulationRecord]:
+    """Build consistent Males, Females, and Total (= Males + Females) forecast records."""
+    records: List[PopulationRecord] = []
+
+    if males_df is not None and females_df is not None:
+        male_records = forecast_to_population_records(
+            territory_id, "Males", males_df, model_type
+        )
+        female_records = forecast_to_population_records(
+            territory_id, "Females", females_df, model_type
+        )
+        female_by_year = {r.year: r for r in female_records}
+        total_records: List[PopulationRecord] = []
+
+        for m_rec in male_records:
+            f_rec = female_by_year.get(m_rec.year)
+            if f_rec is None:
+                continue
+            total_people = m_rec.people + f_rec.people
+            total_lower = (m_rec.people_lower or m_rec.people) + (
+                f_rec.people_lower or f_rec.people
+            )
+            total_upper = (m_rec.people_upper or m_rec.people) + (
+                f_rec.people_upper or f_rec.people
+            )
+            total_records.append(
+                PopulationRecord(
+                    territory_id=territory_id,
+                    gender="Total",
+                    people=total_people,
+                    year=m_rec.year,
+                    age_group=m_rec.age_group,
+                    type_of_area=m_rec.type_of_area,
+                    model=model_type,
+                    people_lower=total_lower,
+                    people_upper=total_upper,
+                )
+            )
+        records.extend(male_records)
+        records.extend(female_records)
+        records.extend(total_records)
+    elif fallback_total_df is not None:
+        records.extend(
+            forecast_to_population_records(
+                territory_id, "Total", fallback_total_df, model_type
+            )
+        )
+
+    return records
+
+
+def _compute_territory_model_forecast(
+    db_path: str,
+    territory_id: int,
+    model_type: str,
+    years_to_forecast: int,
+    start_year: int,
+    end_year: int,
+) -> List[PopulationRecord]:
+    # Read-only DB handle per worker thread; actual DB writes happen on the main thread
+    db = DemographyDatabase(db_path=db_path)
+    males_series = _get_historical_series(
+        db, territory_id, gender="Males", start_year=start_year, end_year=end_year
+    )
+    females_series = _get_historical_series(
+        db, territory_id, gender="Females", start_year=start_year, end_year=end_year
+    )
+    males_df = predict_series(males_series, model_type, years_to_forecast, end_year)
+    females_df = predict_series(females_series, model_type, years_to_forecast, end_year)
+
+    fallback_total_df = None
+    if males_df is None or females_df is None:
+        total_series = _get_historical_series(
+            db, territory_id, gender="Total", start_year=start_year, end_year=end_year
+        )
+        fallback_total_df = predict_series(total_series, model_type, years_to_forecast, end_year)
+
+    return reconcile_gender_records(
+        territory_id=territory_id,
+        model_type=model_type,
+        males_df=males_df,
+        females_df=females_df,
+        fallback_total_df=fallback_total_df,
+    )
+
+
+def evaluate_models_backtest(
+    db: DemographyDatabase,
+    model_types: Optional[List[str]] = None,
+    holdout_years: int = 4,
+    start_year: int = 2010,
+) -> List[dict]:
+    """Backtest forecasting models on the last `holdout_years` of historical data."""
+    models = list(model_types or DEFAULT_MODEL_TYPES)
+    max_hist = db.get_max_historical_year()
+    train_end = max_hist - holdout_years
+    if train_end <= start_year + 2:
+        return []
+
+    territories = db.get_all_available_territory_ids_for_population_forecast()
+    eval_label = f"{train_end + 1}-{max_hist}"
+    metrics_output: List[dict] = []
+
+    for model_type in models:
+        abs_errors: List[float] = []
+        sq_errors: List[float] = []
+        pct_errors: List[float] = []
+
+        for tid in territories:
+            full_series = _get_historical_series(
+                db, tid, gender="Total", start_year=start_year, end_year=max_hist
+            )
+            train_series = [(y, v) for y, v in full_series if y <= train_end]
+            test_map = {y: v for y, v in full_series if y > train_end}
+            if len(train_series) < 3 or not test_map:
+                continue
+
+            try:
+                pred_df = predict_series(
+                    train_series,
+                    model_type=model_type,
+                    years_to_forecast=holdout_years,
+                    last_year=train_end,
+                )
+            except Exception as exc:
+                logger.debug("Backtest failed for %s/%s: %s", model_type, tid, exc)
+                continue
+
+            if pred_df is None:
+                continue
+
+            for _, row in pred_df.iterrows():
+                yr = int(row["year"])
+                actual = test_map.get(yr)
+                if actual is None or actual <= 0:
+                    continue
+                pred = float(row["yhat"])
+                err = abs(pred - actual)
+                abs_errors.append(err)
+                sq_errors.append((pred - actual) ** 2)
+                pct_errors.append((err / actual) * 100.0)
+
+        if abs_errors:
+            metrics_output.append(
+                {
+                    "model": model_type,
+                    "mae": round(float(np.mean(abs_errors)), 2),
+                    "mape": round(float(np.mean(pct_errors)), 3),
+                    "rmse": round(float(math.sqrt(np.mean(sq_errors))), 2),
+                    "evaluated_years": eval_label,
+                    "sample_count": len(abs_errors),
+                }
+            )
+
+    if metrics_output:
+        db.save_model_metrics(metrics_output)
+    return metrics_output
+
+
+def build_population_forecasts_for_all_districts(
+    model_types: Optional[List[str]] = None,
+    years_to_forecast: int = 10,
+    start_year: int = 2010,
+    max_workers: int = 6,
+    run_backtest: bool = True,
+):
+    models = list(model_types or DEFAULT_MODEL_TYPES)
     db = DemographyDatabase()
+    end_year = db.get_max_historical_year()
     districts = db.get_all_available_territory_ids_for_population_forecast()
 
-    tasks = []
+    tasks = [(district, model_type) for model_type in models for district in districts]
+    logger.info(
+        "Running %d territory forecast tasks (%d-%d -> +%d years)...",
+        len(tasks),
+        start_year,
+        end_year,
+        years_to_forecast,
+    )
 
-    # Собираем список всех задач для исполнения
-    for model_type in model_types:
-        for district in districts:
-            for gender in ['Total', 'Males', 'Females']:
-                tasks.append((district, gender, model_type))
-
-    print(f"Запущено {len(tasks)} задач прогнозирования в многопоточном режиме...")
-
-    # Используем ThreadPoolExecutor для выполнения задач
-    # max_workers=5 — это разумный дефолт, но его можно изменить
-    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
-        # Отправляем задачи в пул потоков
+    all_records: List[PopulationRecord] = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_task = {
-            executor.submit(process_single_forecast, db, district, gender, model_type): (district, gender, model_type)
-            for district, gender, model_type in tasks
+            executor.submit(
+                _compute_territory_model_forecast,
+                db.db_path,
+                district,
+                model_type,
+                years_to_forecast,
+                start_year,
+                end_year,
+            ): (district, model_type)
+            for district, model_type in tasks
         }
 
-        # Итерируемся по завершенным задачам
         for future in concurrent.futures.as_completed(future_to_task):
-            task_details = future_to_task[future]
+            district, model_type = future_to_task[future]
             try:
-                result = future.result()
-                print(result)
-            except Exception as e:
-                # Обработка исключений, которые могли возникнуть в потоке
-                print(f'Критическая ошибка в потоке для задачи {task_details}: {e}')
+                records = future.result()
+                all_records.extend(records)
+            except Exception as exc:
+                logger.error(
+                    "[%s] Failed to forecast territory %s: %s", model_type, district, exc
+                )
+
+    if all_records:
+        db.insert_population_records(all_records)
+        logger.info("Saved %d reconciled forecast records.", len(all_records))
+
+    if run_backtest:
+        metrics = evaluate_models_backtest(db, model_types=models, start_year=start_year)
+        logger.info("Backtest metrics saved: %s", metrics)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
     build_population_forecasts_for_all_districts()
