@@ -3,12 +3,14 @@ from belstat_parser.parser import (
     insert_regional_city_to_district,
 )
 from data_storage.database import DemographyDatabase
+from forecasts.cohort_projection import run_cohort_projection
 from forecasts.population_forecast import (
     evaluate_models_backtest,
     predict_series,
     reconcile_gender_records,
 )
 from models.population_record import PopulationRecord
+from repositories.population_repository import FIVE_YEAR_COHORTS
 
 
 def test_insert_regional_city_handles_missing_city_gracefully():
@@ -136,3 +138,32 @@ def test_backtest_evaluates_and_saves_metrics(tmp_path):
     assert metrics[0]["model"] == "linear"
     assert metrics[0]["mae"] < 1.0
     assert db.get_model_metrics()[0]["evaluated_years"] == "2021-2024"
+
+
+def test_cohort_projection_responds_to_fertility_and_mortality_scenarios(tmp_path):
+    db = DemographyDatabase(db_path=str(tmp_path / "cohort.db"))
+    rows = [
+        PopulationRecord(territory_id=919130, gender="Total", people=170000, year=2025, age_group="By all age", type_of_area="By all types", model="historical"),
+    ]
+    for cohort_name, _ in FIVE_YEAR_COHORTS:
+        rows.extend(
+            [
+                PopulationRecord(territory_id=919130, gender="Males", people=5000, year=2025, age_group=cohort_name, type_of_area="By all types", model="historical"),
+                PopulationRecord(territory_id=919130, gender="Females", people=5000, year=2025, age_group=cohort_name, type_of_area="By all types", model="historical"),
+                PopulationRecord(territory_id=919130, gender="Total", people=10000, year=2025, age_group=cohort_name, type_of_area="By all types", model="historical"),
+            ]
+        )
+    db.insert_population_records(rows)
+
+    base = run_cohort_projection(db, 919130, horizon_years=10, fertility_factor=1.0, mortality_factor=1.0, migration_factor=0.0)
+    high_fert = run_cohort_projection(db, 919130, horizon_years=10, fertility_factor=1.3, mortality_factor=1.0, migration_factor=0.0)
+    high_mort = run_cohort_projection(db, 919130, horizon_years=10, fertility_factor=1.0, mortality_factor=1.3, migration_factor=0.0)
+
+    assert base["base_year"] == 2025
+    assert base["end_year"] == 2035
+    assert len(base["annual_series"]) == 11
+    assert set(base["pyramids"].keys()) == {"2025", "2030", "2035"}
+    assert len(base["pyramids"]["2035"]) == 17
+    # Higher fertility strictly increases 2035 population; higher mortality strictly decreases it
+    assert high_fert["annual_series"][-1]["people"] > base["annual_series"][-1]["people"]
+    assert high_mort["annual_series"][-1]["people"] < base["annual_series"][-1]["people"]

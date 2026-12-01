@@ -10,6 +10,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from data_storage.database import DemographyDatabase
+from forecasts.cohort_projection import run_cohort_projection
 from indicator_catalog import INDICATORS
 from models.indicator_record import IndicatorRecord
 from models.population_record import PopulationRecord
@@ -82,6 +83,34 @@ class DemographicsResponse(BaseModel):
     age_pyramid: List[AgeCohort]
     working_groups: Optional[WorkingGroupsSummary] = None
     urban_rural: Optional[UrbanRuralSummary] = None
+
+
+class CohortScenarioMeta(BaseModel):
+    fertility_factor: float
+    mortality_factor: float
+    migration_factor: float
+    baseline_annual_net_migration: float
+    baseline_child_woman_ratio: float
+
+
+class CohortAnnualPoint(BaseModel):
+    year: int
+    people: int
+    males: int
+    females: int
+    under_working_pct: Optional[float] = None
+    working_age_pct: Optional[float] = None
+    over_working_pct: Optional[float] = None
+    dependency_ratio: Optional[float] = None
+
+
+class CohortProjectionResponse(BaseModel):
+    territory_id: int
+    base_year: int
+    end_year: int
+    scenario: CohortScenarioMeta
+    annual_series: List[CohortAnnualPoint]
+    pyramids: dict
 
 
 class RegionSummary(BaseModel):
@@ -277,6 +306,31 @@ def create_app(
             logger.exception(
                 "Failed to fetch urban/rural timeseries for territory %s", territory_id
             )
+            raise HTTPException(status_code=500, detail="Internal server error") from exc
+
+    @application.get(
+        "/population/cohort_projection/", response_model=CohortProjectionResponse
+    )
+    async def get_cohort_projection(
+        territory_id: int = Query(..., description="Territory ID"),
+        horizon: int = Query(10, ge=5, le=20, description="Projection horizon in years (5..20)"),
+        fertility_factor: float = Query(1.0, ge=0.5, le=2.0, description="Fertility multiplier"),
+        mortality_factor: float = Query(1.0, ge=0.5, le=2.0, description="Mortality multiplier"),
+        migration_factor: float = Query(1.0, ge=-1.0, le=3.0, description="Net migration multiplier"),
+    ):
+        try:
+            return run_cohort_projection(
+                db=db,
+                territory_id=territory_id,
+                horizon_years=horizon,
+                fertility_factor=fertility_factor,
+                mortality_factor=mortality_factor,
+                migration_factor=migration_factor,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except Exception as exc:
+            logger.exception("Failed to run cohort projection for territory %s", territory_id)
             raise HTTPException(status_code=500, detail="Internal server error") from exc
 
     @application.get("/population/models/")
