@@ -1,4 +1,7 @@
-export const apiUrl = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+export const apiUrl =
+  import.meta.env.VITE_API_URL ||
+  import.meta.env.REACT_APP_API_URL ||
+  'http://localhost:5000';
 
 // Режим «Население» и производные структурные метрики (из /map/summary/ и /population_table/)
 export const POPULATION = 'population';

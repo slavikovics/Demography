@@ -36,6 +36,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Run unit tests
-        run: CI=true npm test -- --watchAll=false
+        run: npm test
       - name: Build production bundle
         run: npm run build

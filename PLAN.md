@@ -53,6 +53,6 @@
 - [ ] **Шаринг состояния через URL** (`?tab=map&indicator=population&year=2025&region=919130`) и **тёмная тема**.
 
 ### 3.5. Инженерия и эксплуатация
-- [ ] **Миграция фронтенда с CRA (`react-scripts`) на Vite** (ускорение `npm install`, сборки и HMR, избавление от устаревших зависимостей).
+- [x] **Миграция фронтенда с CRA (`react-scripts`) на Vite + Vitest** (`Frontend/vite.config.js`, `Frontend/index.html`, `Frontend/package.json`, `Frontend/Dockerfile`, `.github/workflows/ci.yml`): сборка за ~1.3 с, тесты на Vitest, сохранена совместимость с `REACT_APP_API_URL` и `VITE_API_URL`.
 - [x] **Фикстуры БД для MCP-тестов в CI:** добавлен самодостаточный набор `data/tests/test_mcp_demographics.py` (подключён в `.github/workflows/ci.yml`), а `data/tests/test_mcp_tools.py` корректно пропускается при отсутствии `indicators`; убраны дубли `Frontend/src/i18n/translations.js` и `Frontend/src/api/demographyApi.js`.
 - [ ] **Nginx reverse-proxy в `docker-compose.yaml`:** единая точка входа (`frontend` + `/api/*` + `/chat/*` на одном порту) и кеширование read-only GET-ответов.

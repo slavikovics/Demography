@@ -22,7 +22,7 @@ describe('CompareBar & territory links', () => {
 
   test('CompareBar disables open with 1 district and enables with 2', () => {
     const names = new Map([[919071, 'г. Минск'], [919205, 'Глусский район']]);
-    const onOpen = jest.fn();
+    const onOpen = vi.fn();
     const { rerender } = render(
       <CompareBar
         t={t}
