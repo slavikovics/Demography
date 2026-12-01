@@ -16,6 +16,9 @@ export default function DistrictPanel({
   indicatorInfo,
   regionIds,
   source,
+  isCompared = false,
+  compareFull = false,
+  onToggleCompare,
   onClose,
 }) {
   if (!feature) return null;
@@ -31,7 +34,20 @@ export default function DistrictPanel({
             <span>{t('common.year')}: <strong>{year}</strong></span>
             <span>{t('common.regionId')}: <strong>{regionId}</strong></span>
           </div>
-          <Badge source={source} />
+          <div className="card-header__actions-row">
+            <Badge source={source} />
+            {onToggleCompare && (
+              <button
+                type="button"
+                className={`compare-toggle-btn${isCompared ? ' is-active' : ''}`}
+                disabled={!isCompared && compareFull}
+                title={!isCompared && compareFull ? t('compare.limitReached') : undefined}
+                onClick={() => onToggleCompare(regionId)}
+              >
+                {isCompared ? t('compare.added') : t('compare.add')}
+              </button>
+            )}
+          </div>
         </div>
         <button
           type="button"

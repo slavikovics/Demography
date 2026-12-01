@@ -67,6 +67,9 @@ function BelarusDistrictTable({
   indicator,
   regions = [],
   onSelectTerritory,
+  compareIds = [],
+  compareFull = false,
+  onToggleCompare,
 }) {
   const derivedMode = isDerivedMetric(indicator);
   const populationMode = indicator === POPULATION;
@@ -151,6 +154,8 @@ function BelarusDistrictTable({
     ));
   };
 
+  const showCompareCol = Boolean(onToggleCompare) && level === 'district';
+
   const columns = useMemo(() => {
     const cols = [
       { key: 'rank', title: t('table.rank'), sortable: false, className: 'col-rank' },
@@ -164,8 +169,11 @@ function BelarusDistrictTable({
       );
     }
     cols.push({ key: 'id', title: t('table.id'), sortable: true, className: 'col-id' });
+    if (showCompareCol) {
+      cols.push({ key: 'compare', title: '', sortable: false, className: 'col-compare' });
+    }
     return cols;
-  }, [t, valueColumnTitle, hasStructuralCols]);
+  }, [t, valueColumnTitle, hasStructuralCols, showCompareCol]);
 
   const exportCsv = () => {
     const csvCols = [
@@ -416,6 +424,27 @@ function BelarusDistrictTable({
                           </>
                         )}
                         <td className="col-id">{row.id}</td>
+                        {showCompareCol && (
+                          <td className="col-compare">
+                            {(() => {
+                              const isCompared = compareIds.includes(row.id);
+                              return (
+                                <button
+                                  type="button"
+                                  className={`compare-toggle-btn${isCompared ? ' is-active' : ''}`}
+                                  disabled={!isCompared && compareFull}
+                                  title={!isCompared && compareFull ? t('compare.limitReached') : (isCompared ? t('compare.added') : t('compare.add'))}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    onToggleCompare(row.id);
+                                  }}
+                                >
+                                  {isCompared ? '✓' : '+'}
+                                </button>
+                              );
+                            })()}
+                          </td>
+                        )}
                       </tr>
                     );
                   })

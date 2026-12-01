@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
 import { copyText } from './Markdown';
 import { indicatorName } from './indicators';
+import { collectTerritoryNames, extractMapTerritoriesFromMessage } from './utils/territoryLinks';
+
+export { collectTerritoryNames, extractMapTerritoriesFromMessage };
 
 const ICONS = {
   list_indicators: <path d="M4 5h12M4 10h12M4 15h8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />,
@@ -10,24 +13,13 @@ const ICONS = {
   compare_years: <path d="M4 7h11l-3-3M16 13H5l3 3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />,
   region_totals: <path d="M10 3v7l5 3M10 17a7 7 0 110-14 7 7 0 010 14z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />,
   territory_profile: <><circle cx="10" cy="7" r="3" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M4 17c0-3.3 2.7-5 6-5s6 1.7 6 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></>,
+  get_age_structure: <><rect x="3" y="4" width="6" height="3" rx="1" fill="currentColor" /><rect x="11" y="4" width="6" height="3" rx="1" fill="currentColor" /><rect x="5" y="9" width="4" height="3" rx="1" fill="currentColor" /><rect x="11" y="9" width="4" height="3" rx="1" fill="currentColor" /><rect x="2" y="14" width="7" height="3" rx="1" fill="currentColor" /><rect x="11" y="14" width="7" height="3" rx="1" fill="currentColor" /></>,
+  get_urban_rural: <><path d="M3 16V7l4-2v11M9 16V4h5v12M14 10h3v6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></>,
+  rank_demographics: <><rect x="3" y="10" width="3.5" height="7" rx="1" fill="currentColor" /><rect x="8.25" y="5" width="3.5" height="12" rx="1" fill="currentColor" /><rect x="13.5" y="8" width="3.5" height="9" rx="1" fill="currentColor" /></>,
   run_sql: <path d="M7 6l-4 4 4 4M13 6l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />,
 };
 
 const COUNT_KEYS = ['rows', 'series', 'results', 'regions', 'indicators', 'values', 'top_growth', 'row_count'];
-
-// id территории -> название: достаём из любых результатов инструментов в диалоге (в том числе обрезанных)
-export function collectTerritoryNames(messages) {
-  const names = new Map();
-  messages.forEach((m) => {
-    (m.parts || []).forEach((part) => {
-      if (part.type !== 'tool' || !part.preview) return;
-      for (const match of part.preview.matchAll(/"id":\s*(\d+),\s*"name_ru":\s*"([^"]+)"/g)) {
-        names.set(Number(match[1]), match[2]);
-      }
-    });
-  });
-  return names;
-}
 
 // Аргументы вызова -> читаемые «чипы»
 function describeArguments(name, args, { t, indicators, language, territoryNames }) {
@@ -39,6 +31,8 @@ function describeArguments(name, args, { t, indicators, language, territoryNames
     const found = indicators.find((i) => i.code === args.indicator || i.key === args.indicator);
     add('arg.indicator', found ? indicatorName(found, language) : (args.indicator === 'population' ? t('indicator.population') : args.indicator));
   }
+  if (args.metric !== undefined) add('arg.metric', args.metric);
+  if (args.area_type !== undefined && args.area_type !== 'By all types') add('arg.area_type', args.area_type);
   if (args.query !== undefined && name === 'search_territories') add('arg.query', args.query);
   if (args.territory_ids) add('arg.territories', args.territory_ids.map(territory).join(', '));
   if (args.territory_id !== undefined) add('arg.territory', territory(args.territory_id));

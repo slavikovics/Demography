@@ -31,7 +31,7 @@ function EmptyState({ t, onPick }) {
   );
 }
 
-function ChatPage({ t, language, indicators, chat }) {
+function ChatPage({ t, language, indicators, chat, districtNameById, onSelectTerritory }) {
   const { messages, streaming, send, stop, retry, clear } = chat;
   const [input, setInput] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
@@ -151,6 +151,8 @@ function ChatPage({ t, language, indicators, chat }) {
                 message={message}
                 indicators={indicators}
                 territoryNames={territoryNames}
+                districtNameById={districtNameById}
+                onSelectTerritory={onSelectTerritory}
                 isLast={index === messages.length - 1}
                 busy={streaming}
                 onRetry={retry}

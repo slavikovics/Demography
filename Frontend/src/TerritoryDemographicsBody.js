@@ -6,11 +6,26 @@ import TerritoryStats from './TerritoryStats';
 import TimeSeriesChart from './TimeSeriesChart';
 
 /**
- * Shared 3-tab body used by both CountryCard (Republic of Belarus) and DistrictPanel (selected district):
+ * Shared 4-tab body used by both CountryCard (Republic of Belarus) and DistrictPanel (selected district):
  *   - Overview: TerritoryStats + Population Time Series (2010–2035) with confidence band & model comparison
  *   - Age: Working-age stacked bar, dependency ratio, area-type filter, and 17-cohort AgePyramidChart
  *   - Urban / Rural: Urbanization split + 2010–2025 Urban vs Rural dynamics chart
+ *   - Scenario: Interactive cohort-component projection (fertility, mortality, migration sliders & projected pyramid)
  */
+const DEFAULT_SCENARIO = { fertility: 1.0, mortality: 1.0, migration: 1.0 };
+
+const SCENARIO_PRESETS = [
+  { key: 'baseline', fertility: 1.0, mortality: 1.0, migration: 1.0 },
+  { key: 'highFertility', fertility: 1.2, mortality: 0.95, migration: 1.0 },
+  { key: 'zeroMigration', fertility: 1.0, mortality: 1.0, migration: 0.0 },
+];
+
+function formatFactorPct(factor) {
+  const pct = Math.round((factor - 1) * 100);
+  if (pct === 0) return '0%';
+  return pct > 0 ? `+${pct}%` : `${pct}%`;
+}
+
 export default function TerritoryDemographicsBody({
   t,
   language,
@@ -23,15 +38,23 @@ export default function TerritoryDemographicsBody({
   regionIds,
   showTrend = false,
 }) {
-  const [panelTab, setPanelTab] = useState('overview'); // 'overview' | 'age' | 'urban'
+  const [panelTab, setPanelTab] = useState('overview'); // 'overview' | 'age' | 'urban' | 'scenario'
   const [areaType, setAreaType] = useState('By all types');
   const [compareModels, setCompareModels] = useState(false);
+  const [scenario, setScenario] = useState(DEFAULT_SCENARIO);
+  const [debouncedScenario, setDebouncedScenario] = useState(DEFAULT_SCENARIO);
+  const [pyramidYear, setPyramidYear] = useState(null);
 
   useEffect(() => {
     setAreaType('By all types');
   }, [territoryId]);
 
-  const popTsUrl = territoryId && panelTab === 'overview'
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedScenario(scenario), 160);
+    return () => clearTimeout(timer);
+  }, [scenario]);
+
+  const popTsUrl = territoryId && (panelTab === 'overview' || panelTab === 'scenario')
     ? `${apiUrl}/population/timeseries/?territory_id=${territoryId}&gender=Total`
     : null;
   const demoUrl = territoryId && (panelTab === 'age' || panelTab === 'urban')
@@ -40,10 +63,17 @@ export default function TerritoryDemographicsBody({
   const urbanTsUrl = territoryId && panelTab === 'urban'
     ? `${apiUrl}/population/urban_rural_timeseries/?territory_id=${territoryId}`
     : null;
+  const cohortUrl = territoryId && panelTab === 'scenario'
+    ? `${apiUrl}/population/cohort_projection/?territory_id=${territoryId}&horizon=10`
+      + `&fertility_factor=${debouncedScenario.fertility.toFixed(2)}`
+      + `&mortality_factor=${debouncedScenario.mortality.toFixed(2)}`
+      + `&migration_factor=${debouncedScenario.migration.toFixed(2)}`
+    : null;
 
   const popTs = useFetchJson(popTsUrl);
   const demographics = useFetchJson(demoUrl);
   const urbanTs = useFetchJson(urbanTsUrl);
+  const cohort = useFetchJson(cohortUrl);
 
   const popSeries = useMemo(() => {
     const rows = popTs.data || [];
@@ -115,6 +145,75 @@ export default function TerritoryDemographicsBody({
     return t('panel.areaAll');
   };
 
+  const cohortData = cohort.data;
+
+  const scenarioSeries = useMemo(() => {
+    if (!cohortData?.annual_series?.length) return [];
+    const list = [];
+    const rows = popTs.data || [];
+    const histPoints = rows
+      .filter((p) => p.model === 'historical')
+      .sort((a, b) => a.year - b.year);
+    const lastHist = histPoints[histPoints.length - 1];
+
+    if (histPoints.length > 0) {
+      list.push({
+        key: 'historical',
+        label: t('panel.trendHistory'),
+        points: histPoints,
+        isPrimary: true,
+        dashed: false,
+      });
+    }
+
+    const statPoints = rows
+      .filter((p) => p.model === model)
+      .sort((a, b) => a.year - b.year);
+    if (statPoints.length > 0) {
+      list.push({
+        key: model,
+        label: t(`model.${model}`),
+        points: lastHist ? [lastHist, ...statPoints] : statPoints,
+        isPrimary: false,
+        dashed: true,
+      });
+    }
+
+    list.push({
+      key: 'cohort',
+      label: t('scenario.cohortModel'),
+      color: '#7c3aed',
+      points: cohortData.annual_series.map((p) => ({ year: p.year, people: p.people })),
+      isPrimary: true,
+      dashed: true,
+    });
+    return list;
+  }, [cohortData, popTs.data, model, t]);
+
+  const availablePyramidYears = useMemo(() => {
+    if (!cohortData?.pyramids) return [];
+    return Object.keys(cohortData.pyramids).sort();
+  }, [cohortData]);
+
+  const effectivePyramidYear =
+    pyramidYear && cohortData?.pyramids?.[pyramidYear]
+      ? pyramidYear
+      : availablePyramidYears[availablePyramidYears.length - 1] || null;
+
+  const projectedEndPoint = useMemo(() => {
+    const series = cohortData?.annual_series;
+    if (!series?.length) return null;
+    const base = series[0];
+    const end = series[series.length - 1];
+    const deltaPct = base.people > 0 ? ((end.people - base.people) / base.people) * 100 : 0;
+    return { ...end, deltaPct };
+  }, [cohortData]);
+
+  const isPresetActive = (preset) =>
+    Math.abs(scenario.fertility - preset.fertility) < 0.001
+    && Math.abs(scenario.mortality - preset.mortality) < 0.001
+    && Math.abs(scenario.migration - preset.migration) < 0.001;
+
   const demoData = demographics.data;
 
   return (
@@ -146,6 +245,15 @@ export default function TerritoryDemographicsBody({
           onClick={() => setPanelTab('urban')}
         >
           {t('panel.tabUrban')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={panelTab === 'scenario'}
+          className={`panel-tabs__btn${panelTab === 'scenario' ? ' is-active' : ''}`}
+          onClick={() => setPanelTab('scenario')}
+        >
+          {t('panel.tabScenario')}
         </button>
       </div>
 
@@ -302,6 +410,145 @@ export default function TerritoryDemographicsBody({
             ) : (
               <div className="empty-note">{t('panel.noBreakdown')}</div>
             )}
+          </div>
+        )}
+
+        {panelTab === 'scenario' && (
+          <div className="demographics-panel scenario-panel">
+            <div className="area-pills">
+              {SCENARIO_PRESETS.map((preset) => (
+                <button
+                  key={preset.key}
+                  type="button"
+                  className={`area-pill${isPresetActive(preset) ? ' is-active' : ''}`}
+                  onClick={() => setScenario({
+                    fertility: preset.fertility,
+                    mortality: preset.mortality,
+                    migration: preset.migration,
+                  })}
+                >
+                  {t(`scenario.${preset.key}`)}
+                </button>
+              ))}
+            </div>
+
+            <div className="scenario-sliders">
+              <label className="scenario-slider">
+                <div className="scenario-slider__row">
+                  <span>{t('scenario.fertility')}</span>
+                  <strong>{formatFactorPct(scenario.fertility)}</strong>
+                </div>
+                <input
+                  type="range"
+                  min="0.7"
+                  max="1.4"
+                  step="0.05"
+                  value={scenario.fertility}
+                  onChange={(e) => setScenario((prev) => ({ ...prev, fertility: Number(e.target.value) }))}
+                />
+              </label>
+
+              <label className="scenario-slider">
+                <div className="scenario-slider__row">
+                  <span>{t('scenario.mortality')}</span>
+                  <strong>{formatFactorPct(scenario.mortality)}</strong>
+                </div>
+                <input
+                  type="range"
+                  min="0.7"
+                  max="1.3"
+                  step="0.05"
+                  value={scenario.mortality}
+                  onChange={(e) => setScenario((prev) => ({ ...prev, mortality: Number(e.target.value) }))}
+                />
+              </label>
+
+              <label className="scenario-slider">
+                <div className="scenario-slider__row">
+                  <span>{t('scenario.migration')}</span>
+                  <strong>×{scenario.migration.toFixed(1)}</strong>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="2"
+                  step="0.1"
+                  value={scenario.migration}
+                  onChange={(e) => setScenario((prev) => ({ ...prev, migration: Number(e.target.value) }))}
+                />
+              </label>
+            </div>
+
+            {cohort.loading && !cohortData ? (
+              <div className="skeleton-group" aria-busy="true">
+                <div className="skeleton skeleton--title" />
+                <div className="skeleton skeleton--chart" />
+              </div>
+            ) : cohort.error && !cohortData ? (
+              <div className="empty-note">{t('scenario.unavailable')}</div>
+            ) : cohortData ? (
+              <>
+                {projectedEndPoint && (
+                  <div className="scenario-kpis">
+                    <div className="scenario-kpi">
+                      <span className="scenario-kpi__label">
+                        {t('scenario.projectedEnd', { year: projectedEndPoint.year })}
+                      </span>
+                      <strong className="scenario-kpi__value">
+                        {projectedEndPoint.people.toLocaleString()}
+                      </strong>
+                      <span className={`scenario-kpi__delta${projectedEndPoint.deltaPct >= 0 ? ' is-pos' : ' is-neg'}`}>
+                        {projectedEndPoint.deltaPct >= 0 ? '+' : ''}
+                        {projectedEndPoint.deltaPct.toFixed(1)}%
+                      </span>
+                    </div>
+                    <div className="scenario-kpi">
+                      <span className="scenario-kpi__label">{t('scenario.seniorShare')}</span>
+                      <strong className="scenario-kpi__value">{projectedEndPoint.over_working_pct}%</strong>
+                      <span className="scenario-kpi__sub">
+                        {t('panel.dependencyRatio')}: {projectedEndPoint.dependency_ratio ?? '—'}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {scenarioSeries.length > 0 && (
+                  <div>
+                    <div className="section-label">{t('panel.populationDynamics')}</div>
+                    <TimeSeriesChart
+                      seriesList={scenarioSeries}
+                      selectedYear={Math.max(year, cohortData.base_year)}
+                      maxHistoricalYear={cohortData.base_year}
+                      t={t}
+                    />
+                  </div>
+                )}
+
+                {effectivePyramidYear && cohortData.pyramids?.[effectivePyramidYear] && (
+                  <div>
+                    <div className="pop-trend-header">
+                      <div className="section-label">{t('scenario.pyramidYear')}</div>
+                      <div className="area-pills">
+                        {availablePyramidYears.map((yr) => (
+                          <button
+                            key={yr}
+                            type="button"
+                            className={`area-pill${effectivePyramidYear === yr ? ' is-active' : ''}`}
+                            onClick={() => setPyramidYear(yr)}
+                          >
+                            {yr}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <AgePyramidChart
+                      cohorts={cohortData.pyramids[effectivePyramidYear]}
+                      t={t}
+                    />
+                  </div>
+                )}
+              </>
+            ) : null}
           </div>
         )}
       </div>

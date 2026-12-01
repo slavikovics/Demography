@@ -45,6 +45,9 @@ export default function BelarusDistrictMap({
   source,
   selectedRegionId,
   onSelectRegion,
+  compareIds = [],
+  compareFull = false,
+  onToggleCompare,
 }) {
   const derivedMode = isDerivedMetric(indicator);
   const derivedMeta = DERIVED_METRIC_MAP[indicator] || null;
@@ -194,6 +197,9 @@ export default function BelarusDistrictMap({
             indicatorInfo={indicatorInfo}
             regionIds={regionIds}
             source={source}
+            isCompared={compareIds.includes(selectedFeature.properties.regionId)}
+            compareFull={compareFull}
+            onToggleCompare={onToggleCompare}
             onClose={() => onSelectRegion(null)}
           />
         </div>

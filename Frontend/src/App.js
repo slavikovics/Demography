@@ -3,6 +3,12 @@ import './App.css';
 import Header from './Header';
 import BelarusDistrictMap from './Map';
 import BelarusDistrictTable from './BelarusDistrictTable';
+import {
+  CompareBar,
+  CompareModal,
+  MAX_COMPARE,
+  buildDistrictNameMap,
+} from './ComparePanel';
 import YearSlider from './YearSlider';
 import { useChat } from './useChat';
 import belarusGeoJson from './belarus-districts.json';
@@ -33,6 +39,8 @@ function App() {
   const [storedTab, setTab] = usePersistentState('demography.tab', 'map');
   const [year, setYear] = useState(2025);
   const [selectedRegionId, setSelectedRegionId] = useState(null);
+  const [compareIds, setCompareIds] = useState([]);
+  const [compareOpen, setCompareOpen] = useState(false);
 
   const indicators = useIndicators();
   const metadata = useFetchJson(`${apiUrl}/metadata/`);
@@ -79,6 +87,28 @@ function App() {
     label: isForecast ? t('source.forecast') : t('source.historical'),
   };
 
+  const districtNameById = useMemo(
+    () => buildDistrictNameMap(belarusGeoJson, language),
+    [language]
+  );
+
+  const toggleCompare = (territoryId) => {
+    setCompareIds((prev) => {
+      if (prev.includes(territoryId)) {
+        const next = prev.filter((id) => id !== territoryId);
+        if (next.length < 2) setCompareOpen(false);
+        return next;
+      }
+      if (prev.length >= MAX_COMPARE) return prev;
+      return [...prev, territoryId];
+    });
+  };
+
+  const clearCompare = () => {
+    setCompareIds([]);
+    setCompareOpen(false);
+  };
+
   const handleSelectTerritoryFromTable = (territoryId) => {
     setSelectedRegionId(territoryId);
     setTab('map');
@@ -115,6 +145,9 @@ function App() {
             source={source}
             selectedRegionId={selectedRegionId}
             onSelectRegion={setSelectedRegionId}
+            compareIds={compareIds}
+            compareFull={compareIds.length >= MAX_COMPARE}
+            onToggleCompare={toggleCompare}
           />
         )}
         {tab === 'table' && (
@@ -127,14 +160,48 @@ function App() {
             indicator={indicator}
             regions={regions}
             onSelectTerritory={handleSelectTerritoryFromTable}
+            compareIds={compareIds}
+            compareFull={compareIds.length >= MAX_COMPARE}
+            onToggleCompare={toggleCompare}
           />
         )}
         {tab === 'chat' && (
           <Suspense fallback={<div className="page-loading" role="status">{t('common.loading')}</div>}>
-            <ChatPage t={t} language={language} indicators={indicators} chat={chat} />
+            <ChatPage
+              t={t}
+              language={language}
+              indicators={indicators}
+              chat={chat}
+              districtNameById={districtNameById}
+              onSelectTerritory={handleSelectTerritoryFromTable}
+            />
           </Suspense>
         )}
       </main>
+
+      {tab !== 'chat' && !compareOpen && (
+        <CompareBar
+          t={t}
+          compareIds={compareIds}
+          nameById={districtNameById}
+          onRemove={toggleCompare}
+          onClear={clearCompare}
+          onOpen={() => setCompareOpen(true)}
+        />
+      )}
+
+      <CompareModal
+        t={t}
+        language={language}
+        isOpen={compareOpen}
+        compareIds={compareIds}
+        nameById={districtNameById}
+        year={year}
+        maxHistoricalYear={lastYear}
+        model={model}
+        onRemove={toggleCompare}
+        onClose={() => setCompareOpen(false)}
+      />
 
       {tab !== 'chat' && (
         <footer className="app-footer">
