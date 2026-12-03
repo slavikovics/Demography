@@ -88,7 +88,8 @@ def _fetch(conn: sqlite3.Connection, code: str, model: str, year_from: int, year
     params: list = []
     if code == POPULATION:
         sql = ("SELECT territory_id, year, people FROM population WHERE model = ? AND gender = ? "
-               "AND age_group = 'By all age' AND year BETWEEN ? AND ?")
+               "AND age_group = 'By all age' AND (type_of_area = 'By all types' OR type_of_area IS NULL) "
+               "AND year BETWEEN ? AND ?")
         params += [model, GENDERS[gender], year_from, year_to]
     else:
         sql = "SELECT territory_id, year, value FROM indicators WHERE indicator_code = ? AND model = ? AND year BETWEEN ? AND ?"
@@ -521,12 +522,183 @@ SQL_TIMEOUT_SECONDS = 5.0
 SQL_SCHEMA = """\
 Таблицы (SQLite):
   territories(id, name_ru, name_en, parent_id)            -- справочник; республика 699961, области — parent_id=699961
-  population(territory_id, gender, people, year, age_group, type_of_area, model)
-      gender: 'Total'|'Males'|'Females'; age_group всегда 'By all age'; model: 'historical'|'prophet'|'linear'|'exponential'
+  population(territory_id, gender, people, year, age_group, type_of_area, model, people_lower, people_upper)
+      gender: 'Total'|'Males'|'Females';
+      age_group: 'By all age', 17 пятилетних когорт ('0 to 4 years of age'..'80 and over'), 'under working age', 'working age', 'over working age';
+      type_of_area: 'By all types'|'Urban area'|'Rural area';
+      model: 'historical'|'prophet'|'linear'|'exponential'
   indicators(territory_id, indicator_code, year, value, unit, model)
       коды показателей — в list_indicators(); model как выше
 Пример: SELECT t.name_ru, i.value FROM indicators i JOIN territories t ON t.id=i.territory_id
         WHERE i.indicator_code='10101200001' AND i.year=2024 AND i.model='historical' ORDER BY i.value DESC LIMIT 5"""
+
+
+AREA_TYPE_ALIASES = {
+    'all': 'By all types',
+    'by all types': 'By all types',
+    'urban': 'Urban area',
+    'urban area': 'Urban area',
+    'rural': 'Rural area',
+    'rural area': 'Rural area',
+}
+
+DEMOGRAPHIC_METRICS = {
+    'urban_share': ('Доля городского населения', '%'),
+    'over_working_share': ('Доля населения старше трудоспособного возраста', '%'),
+    'under_working_share': ('Доля населения моложе трудоспособного возраста', '%'),
+    'working_age_share': ('Доля трудоспособного населения', '%'),
+    'dependency_ratio': ('Коэффициент демографической нагрузки', 'на 100 трудоспособных'),
+}
+
+
+def _population_repo():
+    from mcp_server.store import db_path
+    from repositories.population_repository import PopulationRepository
+    return PopulationRepository(db_path())
+
+
+def get_age_structure(territory_id: int, year: int = 2025, area_type: str = 'all') -> dict:
+    """Возрастная структура территории за год: 17 пятилетних когорт (М/Ж/Всего),
+    группы трудоспособности и коэффициент демографической нагрузки."""
+    terr = territories()
+    territory = terr.get(int(territory_id))
+    normalized_area = AREA_TYPE_ALIASES.get((area_type or 'all').strip().lower())
+    if not normalized_area:
+        raise ToolInputError("area_type: 'all' (все), 'urban' (город) или 'rural' (село).")
+
+    repo = _population_repo()
+    data = repo.get_territory_demographics(territory['id'], int(year), area_type=normalized_area)
+    if not data['age_pyramid'] and not data['working_groups']:
+        raise ToolInputError(
+            f'Для {territory["name_ru"]} нет возрастных данных за {year} год (area_type={area_type}).'
+        )
+
+    notes: List[str] = []
+    if data['effective_year'] != int(year):
+        notes.append(f'За {year} год возрастной разбивки нет — показаны данные за {data["effective_year"]} год.')
+
+    return {
+        'territory': terr.public(territory),
+        'requested_year': int(year),
+        'year': data['effective_year'],
+        'area_type': normalized_area,
+        'available_area_types': data['available_area_types'],
+        'working_groups': data['working_groups'],
+        'age_pyramid': data['age_pyramid'],
+        'source': 'belstat',
+        'notes': notes,
+    }
+
+
+def get_urban_rural(
+    territory_id: int,
+    year_from: Optional[int] = None,
+    year_to: Optional[int] = None,
+) -> dict:
+    """Динамика городского и сельского населения и уровня урбанизации (%) территории по годам."""
+    terr = territories()
+    territory = terr.get(int(territory_id))
+    repo = _population_repo()
+    rows = repo.get_urban_rural_timeseries(territory['id'])
+    if year_from is not None:
+        rows = [r for r in rows if r['year'] >= int(year_from)]
+    if year_to is not None:
+        rows = [r for r in rows if r['year'] <= int(year_to)]
+    if not rows:
+        raise ToolInputError(f'Для {territory["name_ru"]} нет данных по городу и селу за указанный период.')
+
+    first, last = rows[0], rows[-1]
+    summary = {
+        'first_year': first['year'],
+        'last_year': last['year'],
+        'urban_change': last['urban'] - first['urban'],
+        'rural_change': last['rural'] - first['rural'],
+        'urban_share_change_pp': (
+            round(last['urban_share'] - first['urban_share'], 2)
+            if first['urban_share'] is not None and last['urban_share'] is not None
+            else None
+        ),
+    }
+    return {
+        'territory': terr.public(territory),
+        'source': 'belstat',
+        'points': rows,
+        'summary': summary,
+    }
+
+
+def rank_demographics(
+    metric: str,
+    year: int = 2025,
+    top_n: int = 10,
+    order: str = 'desc',
+    oblast: Optional[str] = None,
+) -> dict:
+    """Рейтинг районов по урбанизации, возрастной структуре или демографической нагрузке."""
+    metric_key = (metric or '').strip().lower()
+    if metric_key not in DEMOGRAPHIC_METRICS:
+        allowed = ', '.join(sorted(DEMOGRAPHIC_METRICS))
+        raise ToolInputError(f'Неизвестная метрика «{metric}». Доступны: {allowed}.')
+    if order not in ('asc', 'desc'):
+        raise ToolInputError("order: 'desc' (от большего к меньшему) или 'asc'.")
+    top_n = max(1, min(int(top_n), 50))
+
+    terr = territories()
+    oblast_id = terr.resolve_oblast(oblast) if oblast not in (None, '') else None
+    repo = _population_repo()
+    rows = repo.get_population_table(
+        year=int(year),
+        model='historical',
+        sort_by='people',
+        sorting_direction='desc',
+        level='district',
+        parent_id=oblast_id,
+    )
+
+    scored = []
+    for r in rows:
+        if r['id'] == 919071 and oblast_id is None:
+            # Exclude Minsk city from district-only comparison unless explicitly scoped
+            continue
+        ppl = r.get('people') or 0
+        if metric_key == 'under_working_share':
+            val = round((r['under_working'] / ppl) * 100.0, 2) if r.get('under_working') is not None and ppl > 0 else None
+        elif metric_key == 'working_age_share':
+            val = round((r['working_age'] / ppl) * 100.0, 2) if r.get('working_age') is not None and ppl > 0 else None
+        else:
+            val = r.get(metric_key)
+        if val is None:
+            continue
+        t_info = terr.items.get(r['id'])
+        oblast_name = terr.items[t_info['oblast_id']]['name_ru'] if t_info and t_info.get('oblast_id') in terr.items else None
+        scored.append({
+            'id': r['id'],
+            'name_ru': r['name_ru'],
+            'name_en': r['name_en'],
+            'oblast': oblast_name,
+            'value': val,
+            'people': ppl,
+        })
+
+    if not scored:
+        raise ToolInputError(f'Нет данных по метрике «{metric_key}» за {year} год.')
+
+    scored.sort(key=lambda item: item['value'], reverse=(order == 'desc'))
+    ranked = [dict(rank=i + 1, **item) for i, item in enumerate(scored[:top_n])]
+    vals = [item['value'] for item in scored]
+    name_ru, unit = DEMOGRAPHIC_METRICS[metric_key]
+    return {
+        'metric': {'key': metric_key, 'name_ru': name_ru, 'unit': unit},
+        'year': int(year),
+        'order': order,
+        'oblast': terr.label(oblast_id) if oblast_id else None,
+        'source': 'belstat',
+        'count': len(scored),
+        'average': round(sum(vals) / len(vals), 2),
+        'min': min(vals),
+        'max': max(vals),
+        'rows': ranked,
+    }
 
 
 def run_sql(query: str, max_rows: int = 100) -> dict:

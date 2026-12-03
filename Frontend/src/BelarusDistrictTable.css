@@ -124,6 +124,56 @@
 
 .search__clear:hover { background: var(--border); }
 
+.table-level-switch {
+  display: inline-flex;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 2px;
+}
+
+.table-level-btn {
+  border: none;
+  background: transparent;
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #475569;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.table-level-btn.is-active {
+  background: #4f46e5;
+  color: #ffffff;
+}
+
+.table-region-select {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.col-metric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.data-table__row--clickable {
+  cursor: pointer;
+}
+
+.data-table__row--clickable:hover td {
+  background: #eef2ff;
+}
+
 .table-scroll { flex: 1; min-height: 0; overflow: auto; }
 
 .data-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.84rem; }
@@ -248,7 +298,57 @@
   .table-sidebar__cards { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
   .summary-card { flex: 0 0 200px; }
   .table-card { flex: 0 0 auto; min-height: 460px; }
-  .table-scroll { max-height: 70vh; }
+  .table-level-switch {
+  display: inline-flex;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 2px;
+}
+
+.table-level-btn {
+  border: none;
+  background: transparent;
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #475569;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.table-level-btn.is-active {
+  background: #4f46e5;
+  color: #ffffff;
+}
+
+.table-region-select {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.col-metric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.data-table__row--clickable {
+  cursor: pointer;
+}
+
+.data-table__row--clickable:hover td {
+  background: #eef2ff;
+}
+
+.table-scroll { max-height: 70vh; }
   .search__input { width: 100%; }
   .search { flex: 1 1 200px; }
   .col-id, .data-table th.col-id { display: none; }

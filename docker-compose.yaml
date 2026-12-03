@@ -1,4 +1,3 @@
-
 services:
   # MCP-сервер: инструменты доступа к демографической статистике (read-only).
   # Порт наружу не публикуется — к нему обращается только backend внутри сети compose.
@@ -7,16 +6,26 @@ services:
       context: ./data
       dockerfile: Dockerfile
     volumes:
-      - ./data/:/app/:ro
+      # SQLite WAL-режим требует возможности открыть/создать -shm рядом с БД;
+      # режим только для чтения обеспечивается в SQLite (mode=ro + PRAGMA query_only=ON).
+      - ./data/:/app/
     environment:
       - PYTHONPATH=/app
       - DEMOGRAPHY_DB=/app/demography.db
-    command: python -m mcp_server --host 0.0.0.0 --port 8000
+      - DEMOGRAPHY_DB_PATH=/app/demography.db
+    command: ["python", "-m", "mcp_server", "--host", "0.0.0.0", "--port", "8000"]
     expose:
       - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
 
   backend:
-    build: 
+    build:
       context: ./data
       dockerfile: Dockerfile
     ports:
@@ -29,21 +38,48 @@ services:
         required: false
     environment:
       - PYTHONPATH=/app
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - MCP_URL=http://mcp:8000/mcp
-    command: >
-      sh -c "python -m prepare || python -m run"
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3001,http://localhost:3000}
+      - SKIP_BELSTAT=${SKIP_BELSTAT:-false}
+      - SKIP_FORECASTS=${SKIP_FORECASTS:-false}
+      - BELSTAT_FETCH=${BELSTAT_FETCH:-false}
+      - BELSTAT_FULL_BREAKDOWNS=${BELSTAT_FULL_BREAKDOWNS:-true}
+      - BELSTAT_FORCE=${BELSTAT_FORCE:-false}
+      - REBUILD_FORECASTS=${REBUILD_FORECASTS:-false}
+    command: ["python", "-m", "prepare"]
     depends_on:
       - mcp
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  # Одноразовый сервис синхронизации данных с Белстата и пересчёта прогнозов.
+  # Запуск (без VPN): docker compose --profile sync run --rm belstat-sync
+  belstat-sync:
+    profiles: ["sync"]
+    build:
+      context: ./data
+      dockerfile: Dockerfile
+    volumes:
+      - ./data/:/app/
+    environment:
+      - PYTHONPATH=/app
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    command: ["python", "-m", "prepare", "--fetch-all", "--rebuild-forecasts", "--skip-api"]
 
   frontend:
-    build: 
+    build:
       context: ./Frontend
       dockerfile: Dockerfile
+      args:
+        REACT_APP_API_URL: ${REACT_APP_API_URL:-http://localhost:5000}
     ports:
       - "3001:3001"
-    volumes:
-      - ./Frontend/src/:/app/src
     depends_on:
       - backend
-    environment:
-      - REACT_APP_API_URL=http://localhost:5000
+    restart: unless-stopped

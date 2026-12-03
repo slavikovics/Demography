@@ -1,20 +1,23 @@
 import { useMemo, useState } from 'react';
-import { apiUrl, BELARUS_ID, POPULATION } from './config';
+import { apiUrl, BELARUS_ID, DERIVED_METRIC_MAP, isDerivedMetric, POPULATION } from './config';
 import { formatNumber, formatSigned, localeOf, localizeUnit } from './format';
 import { useFetchJson } from './hooks';
-import { indicatorName, isSigned } from './indicators';
+import { derivedMetricLabel, derivedMetricUnit, indicatorName, isSigned } from './indicators';
 import './BelarusDistrictTable.css';
 
 const SKELETON_ROWS = 8;
 
-// Единый формат строк для населения и показателей
-function normalizeRows(data, populationMode) {
+function normalizeRows(data, indicator) {
+  const derived = DERIVED_METRIC_MAP[indicator];
   return (data || []).map((row) => ({
     id: row.id,
     name_ru: row.name_ru,
     name_en: row.name_en,
-    value: populationMode ? row.people : row.value,
-    unit: populationMode ? 'чел.' : row.unit,
+    value: derived ? row[derived.field] : row.value,
+    unit: derived ? derived.unitRu : row.unit,
+    urban_share: derived ? row.urban_share : null,
+    over_working_share: derived ? row.over_working_share : null,
+    dependency_ratio: derived ? row.dependency_ratio : null,
   }));
 }
 
@@ -44,7 +47,7 @@ function downloadCsv(rows, columns, fileName) {
   const lines = [columns.map((c) => escape(c.title)).join(',')];
   rows.forEach((row) => lines.push(columns.map((c) => escape(c.get(row))).join(',')));
 
-  const blob = new Blob([`﻿${lines.join('\n')}`], { type: 'text/csv;charset=utf-8' });
+  const blob = new Blob([`\uFEFF${lines.join('\n')}`], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -55,27 +58,57 @@ function downloadCsv(rows, columns, fileName) {
   URL.revokeObjectURL(url);
 }
 
-function BelarusDistrictTable({ t, language, year, model, indicators, indicator }) {
+function BelarusDistrictTable({
+  t,
+  language,
+  year,
+  model,
+  indicators,
+  indicator,
+  regions = [],
+  onSelectTerritory,
+  compareIds = [],
+  compareFull = false,
+  onToggleCompare,
+}) {
+  const derivedMode = isDerivedMetric(indicator);
   const populationMode = indicator === POPULATION;
-  const indicatorMeta = indicators.find((item) => item.code === indicator);
+  const indicatorMeta = !derivedMode ? indicators.find((item) => item.code === indicator) : null;
   const signed = isSigned(indicator);
   const format = signed ? formatSigned : formatNumber;
   const nameKey = language === 'english' ? 'name_en' : 'name_ru';
 
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState({ key: 'value', direction: 'desc' });
+  const [level, setLevel] = useState('district'); // 'district' | 'region'
+  const [regionFilter, setRegionFilter] = useState('');
 
-  const tableUrl = populationMode
-    ? `${apiUrl}/population_table/?year=${year}&model=${model}&sort_by=id&sorting_direction=asc`
+  const parentParam = derivedMode && level === 'district' && regionFilter
+    ? `&parent_id=${regionFilter}`
+    : '';
+
+  const tableUrl = derivedMode
+    ? `${apiUrl}/population_table/?year=${year}&model=${model}&sort_by=id&sorting_direction=asc&level=${level}${parentParam}`
     : `${apiUrl}/indicators/${indicator}/table/?year=${year}&model=${model}&sort_by=id&sorting_direction=asc`;
+
   const table = useFetchJson(tableUrl);
   const interesting = useFetchJson(
-    populationMode ? `${apiUrl}/population_table/interesting_data/?year=${year}&model=${model}` : null
+    populationMode
+      ? `${apiUrl}/population_table/interesting_data?year=${year}&model=${model}&level=${level}`
+      : null
   );
 
-  const allRows = useMemo(() => normalizeRows(table.data, populationMode), [table.data, populationMode]);
+  const allRows = useMemo(() => normalizeRows(table.data, indicator), [table.data, indicator]);
   const republic = useMemo(() => allRows.find(isRepublic), [allRows]);
-  const rows = useMemo(() => allRows.filter((row) => !isRepublic(row)), [allRows]);
+  const rows = useMemo(
+    () => allRows.filter((row) => !isRepublic(row) && row.value !== null && row.value !== undefined),
+    [allRows]
+  );
+
+  const hasStructuralCols = useMemo(
+    () => populationMode && rows.some((r) => r.urban_share !== null || r.dependency_ratio !== null),
+    [populationMode, rows]
+  );
 
   // место в рейтинге не зависит от выбранной сортировки
   const rankById = useMemo(() => {
@@ -96,12 +129,21 @@ function BelarusDistrictTable({ t, language, year, model, indicators, indicator 
     return [...filtered].sort((a, b) => {
       if (sort.key === 'name') return factor * collator.compare(a[nameKey] || '', b[nameKey] || '');
       if (sort.key === 'id') return factor * (a.id - b.id);
+      if (sort.key === 'urban_share' || sort.key === 'dependency_ratio') {
+        const av = a[sort.key] ?? -Infinity;
+        const bv = b[sort.key] ?? -Infinity;
+        return factor * (av - bv);
+      }
       return factor * (a.value - b.value);
     });
   }, [rows, search, sort, language, nameKey]);
 
-  const unit = localizeUnit(rows[0]?.unit, language);
-  const title = populationMode ? t('table.population') : indicatorName(indicatorMeta, language);
+  const unit = derivedMode
+    ? derivedMetricUnit(indicator, language)
+    : localizeUnit(rows[0]?.unit, language);
+  const title = derivedMode
+    ? derivedMetricLabel(indicator, t)
+    : indicatorName(indicatorMeta, language);
   const valueColumnTitle = t('table.value');
 
   const toggleSort = (key) => {
@@ -112,41 +154,82 @@ function BelarusDistrictTable({ t, language, year, model, indicators, indicator 
     ));
   };
 
-  const columns = [
-    { key: 'rank', title: t('table.rank'), sortable: false, className: 'col-rank' },
-    { key: 'name', title: t('table.name'), sortable: true, className: 'col-name' },
-    { key: 'value', title: valueColumnTitle, sortable: true, className: 'col-value' },
-    { key: 'id', title: t('table.id'), sortable: true, className: 'col-id' },
-  ];
+  const showCompareCol = Boolean(onToggleCompare) && level === 'district';
 
-  const exportCsv = () => downloadCsv(
-    visibleRows,
-    [
+  const columns = useMemo(() => {
+    const cols = [
+      { key: 'rank', title: t('table.rank'), sortable: false, className: 'col-rank' },
+      { key: 'name', title: t('table.name'), sortable: true, className: 'col-name' },
+      { key: 'value', title: valueColumnTitle, sortable: true, className: 'col-value' },
+    ];
+    if (hasStructuralCols) {
+      cols.push(
+        { key: 'urban_share', title: t('table.urbanShare'), sortable: true, className: 'col-metric' },
+        { key: 'dependency_ratio', title: t('table.dependencyRatio'), sortable: true, className: 'col-metric' }
+      );
+    }
+    cols.push({ key: 'id', title: t('table.id'), sortable: true, className: 'col-id' });
+    if (showCompareCol) {
+      cols.push({ key: 'compare', title: '', sortable: false, className: 'col-compare' });
+    }
+    return cols;
+  }, [t, valueColumnTitle, hasStructuralCols, showCompareCol]);
+
+  const exportCsv = () => {
+    const csvCols = [
       { title: t('table.id'), get: (row) => row.id },
       { title: t('table.name'), get: (row) => row[nameKey] },
       { title: `${title}${unit ? `, ${unit}` : ''}`, get: (row) => row.value },
-    ],
-    `${title}_${year}.csv`.replace(/[\\/:*?"<>|\s]+/g, '_')
-  );
+    ];
+    if (hasStructuralCols) {
+      csvCols.push(
+        { title: t('table.urbanShare'), get: (row) => row.urban_share ?? '' },
+        { title: t('table.overWorkingShare'), get: (row) => row.over_working_share ?? '' },
+        { title: t('table.dependencyRatio'), get: (row) => row.dependency_ratio ?? '' }
+      );
+    }
+    downloadCsv(visibleRows, csvCols, `${title}_${year}.csv`.replace(/[\\/:*?"<>|\s]+/g, '_'));
+  };
 
   // ---------- сводка ----------
   const summary = (() => {
     if (populationMode) {
-      const labels = [t('table.minPopulation'), t('table.maxPopulation'), t('table.lowGrowth'), t('table.highGrowth')];
       const cards = [];
       if (republic) {
         cards.push(<SummaryCard key="republic" accent label={t('table.republic')} value={formatNumber(republic.value, language, 0)} />);
       }
-      (interesting.data?.fields || []).forEach((entry, i) => {
-        const record = entry?.[0];
-        if (!record) return;
-        const growth = i >= 2;
-        cards.push(
-          <SummaryCard key={labels[i]} label={labels[i]}
-                       value={growth ? formatSigned(record[2], language, 0) : formatNumber(record[2], language, 0)}
-                       hint={language === 'english' ? record[1] : record[0]} />
-        );
-      });
+      const d = interesting.data;
+      if (d) {
+        const nameOf = (item) => (language === 'english' ? item.name_en : item.name_ru);
+        if (d.min_population) {
+          cards.push(
+            <SummaryCard key="min" label={t('table.minPopulation')}
+                         value={formatNumber(d.min_population.people, language, 0)}
+                         hint={nameOf(d.min_population)} />
+          );
+        }
+        if (d.max_population) {
+          cards.push(
+            <SummaryCard key="max" label={t('table.maxPopulation')}
+                         value={formatNumber(d.max_population.people, language, 0)}
+                         hint={nameOf(d.max_population)} />
+          );
+        }
+        if (d.lowest_growth) {
+          cards.push(
+            <SummaryCard key="lowGrowth" label={t('table.lowGrowth')}
+                         value={formatSigned(d.lowest_growth.growth, language, 0)}
+                         hint={nameOf(d.lowest_growth)} />
+          );
+        }
+        if (d.highest_growth) {
+          cards.push(
+            <SummaryCard key="highGrowth" label={t('table.highGrowth')}
+                         value={formatSigned(d.highest_growth.growth, language, 0)}
+                         hint={nameOf(d.highest_growth)} />
+          );
+        }
+      }
       return cards;
     }
 
@@ -165,6 +248,7 @@ function BelarusDistrictTable({ t, language, year, model, indicators, indicator 
 
   const loading = table.loading && !table.data;
   const empty = !loading && !table.error && (table.noData || rows.length === 0);
+  const canClickRow = derivedMode && level === 'district' && Boolean(onSelectTerritory);
 
   return (
     <div className="table-page">
@@ -188,6 +272,41 @@ function BelarusDistrictTable({ t, language, year, model, indicators, indicator 
           </div>
 
           <div className="table-toolbar__actions">
+            {derivedMode && (
+              <div className="table-level-switch" role="group">
+                <button
+                  type="button"
+                  className={`table-level-btn${level === 'district' ? ' is-active' : ''}`}
+                  onClick={() => setLevel('district')}
+                >
+                  {t('table.levelDistrict')}
+                </button>
+                <button
+                  type="button"
+                  className={`table-level-btn${level === 'region' ? ' is-active' : ''}`}
+                  onClick={() => { setLevel('region'); setRegionFilter(''); }}
+                >
+                  {t('table.levelRegion')}
+                </button>
+              </div>
+            )}
+
+            {derivedMode && level === 'district' && regions.length > 0 && (
+              <select
+                className="table-region-select"
+                aria-label={t('table.allRegions')}
+                value={regionFilter}
+                onChange={(event) => setRegionFilter(event.target.value)}
+              >
+                <option value="">{t('table.allRegions')}</option>
+                {regions.map((reg) => (
+                  <option key={reg.id} value={reg.id}>
+                    {language === 'english' ? (reg.name_en || reg.name_ru) : (reg.name_ru || reg.name_en)}
+                  </option>
+                ))}
+              </select>
+            )}
+
             <div className="search">
               <svg className="search__icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
                 <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
@@ -270,26 +389,62 @@ function BelarusDistrictTable({ t, language, year, model, indicators, indicator 
                   </tr>
                 ) : (
                   visibleRows.map((row) => {
-                    const share = (Math.abs(row.value) / maxAbs) * (signed ? 50 : 100);
-                    const negative = row.value < 0;
+                    const ratio = Math.min(1, Math.abs(row.value) / maxAbs);
+                    const tone = signed ? (row.value > 0 ? 'positive' : row.value < 0 ? 'negative' : '') : '';
                     return (
-                      <tr key={row.id}>
+                      <tr
+                        key={row.id}
+                        className={canClickRow ? 'data-table__row--clickable' : undefined}
+                        title={canClickRow ? t('table.showOnMap') : undefined}
+                        onClick={() => { if (canClickRow) onSelectTerritory(row.id); }}
+                      >
                         <td className="col-rank">{rankById.get(row.id)}</td>
                         <td className="col-name">{row[nameKey] || row.name_ru}</td>
                         <td className="col-value">
                           <div className="value-cell">
-                            <span className="value-number">{format(row.value, language, populationMode ? 0 : 1)}</span>
-                            <span className={`value-track${signed ? ' value-track--signed' : ''}`} aria-hidden="true">
+                            <span className={`value-cell__number${tone ? ` value-cell__number--${tone}` : ''}`}>
+                              {format(row.value, language, populationMode ? 0 : undefined)}
+                            </span>
+                            <span className="value-cell__bar" aria-hidden="true">
                               <span
-                                className={`value-bar${negative ? ' value-bar--negative' : ''}`}
-                                style={signed
-                                  ? { left: negative ? `${50 - share}%` : '50%', width: `${share}%` }
-                                  : { left: 0, width: `${share}%` }}
+                                className={`value-cell__fill${tone ? ` value-cell__fill--${tone}` : ''}`}
+                                style={{ width: `${Math.max(2, ratio * 100)}%` }}
                               />
                             </span>
                           </div>
                         </td>
+                        {hasStructuralCols && (
+                          <>
+                            <td className="col-metric">
+                              {row.urban_share !== null && row.urban_share !== undefined ? `${row.urban_share}%` : '—'}
+                            </td>
+                            <td className="col-metric">
+                              {row.dependency_ratio !== null && row.dependency_ratio !== undefined ? row.dependency_ratio : '—'}
+                            </td>
+                          </>
+                        )}
                         <td className="col-id">{row.id}</td>
+                        {showCompareCol && (
+                          <td className="col-compare">
+                            {(() => {
+                              const isCompared = compareIds.includes(row.id);
+                              return (
+                                <button
+                                  type="button"
+                                  className={`compare-toggle-btn${isCompared ? ' is-active' : ''}`}
+                                  disabled={!isCompared && compareFull}
+                                  title={!isCompared && compareFull ? t('compare.limitReached') : (isCompared ? t('compare.added') : t('compare.add'))}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    onToggleCompare(row.id);
+                                  }}
+                                >
+                                  {isCompared ? '✓' : '+'}
+                                </button>
+                              );
+                            })()}
+                          </td>
+                        )}
                       </tr>
                     );
                   })

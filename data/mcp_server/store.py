@@ -46,8 +46,18 @@ def connect() -> sqlite3.Connection:
     if not Path(path).exists():
         raise FileNotFoundError(f'База данных не найдена: {path}. Сначала загрузите данные (python -m prepare).')
     conn = sqlite3.connect(f'file:{path}?mode=ro', uri=True, timeout=10)
-    conn.execute('PRAGMA query_only = ON')
-    return conn
+    try:
+        conn.execute('PRAGMA query_only = ON')
+        conn.execute('PRAGMA busy_timeout = 10000')
+        # В WAL-режиме SQLite требует права на создание -shm рядом с файлом БД;
+        # на read-only файловой системе первый SELECT падает с OperationalError.
+        conn.execute('SELECT 1 FROM sqlite_master LIMIT 1').fetchone()
+        return conn
+    except sqlite3.OperationalError:
+        conn.close()
+        conn = sqlite3.connect(f'file:{path}?mode=ro&immutable=1', uri=True, timeout=10)
+        conn.execute('PRAGMA query_only = ON')
+        return conn
 
 
 def _normalize(text: str) -> str:

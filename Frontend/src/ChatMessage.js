@@ -1,6 +1,6 @@
-import { memo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import Markdown, { copyText } from './Markdown';
-import ToolCallCard from './ToolCallCard';
+import ToolCallCard, { extractMapTerritoriesFromMessage } from './ToolCallCard';
 import { textOf } from './useChat';
 
 function Avatar() {
@@ -42,8 +42,24 @@ function TypingDots({ label }) {
 
 const shortModel = (model) => (model || '').replace(/^~?[^/]+\//, '');
 
-function ChatMessage({ t, language, message, indicators, territoryNames, isLast, busy, onRetry }) {
+function ChatMessage({
+  t,
+  language,
+  message,
+  indicators,
+  territoryNames,
+  districtNameById,
+  onSelectTerritory,
+  isLast,
+  busy,
+  onRetry,
+}) {
   const [copied, setCopied] = useState(false);
+
+  const linkedTerritories = useMemo(
+    () => extractMapTerritoriesFromMessage(message, districtNameById),
+    [message, districtNameById]
+  );
 
   if (message.role === 'user') {
     return (
@@ -96,6 +112,28 @@ function ChatMessage({ t, language, message, indicators, territoryNames, isLast,
           </div>
         )}
         {message.status === 'stopped' && <div className="msg__stopped">{t('chat.stopped')}</div>}
+
+        {!streaming && onSelectTerritory && linkedTerritories.length > 0 && (
+          <div className="msg__territories">
+            <span className="msg__territories-label">{t('chat.openOnMap')}</span>
+            {linkedTerritories.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="territory-chip"
+                onClick={() => onSelectTerritory(item.id)}
+              >
+                <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                  <path
+                    d="M8 1.5a4.5 4.5 0 00-4.5 4.5c0 3.3 4.5 8.5 4.5 8.5s4.5-5.2 4.5-8.5A4.5 4.5 0 008 1.5zm0 6.2a1.7 1.7 0 110-3.4 1.7 1.7 0 010 3.4z"
+                    fill="currentColor"
+                  />
+                </svg>
+                {item.name}
+              </button>
+            ))}
+          </div>
+        )}
 
         {!streaming && (answer || meta?.model) && (
           <div className="msg__footer">

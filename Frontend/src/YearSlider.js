@@ -14,44 +14,55 @@ function Icon({ name }) {
 
 const PLAY_INTERVAL_MS = 900;
 
-export default function YearSlider({ t, year, onYearChange, lastHistoricalYear, sourceLabel }) {
+export default function YearSlider({
+  t,
+  year,
+  onYearChange,
+  lastHistoricalYear,
+  sourceLabel,
+  minYear = MIN_YEAR,
+  maxYear = MAX_YEAR,
+}) {
   const [playing, setPlaying] = useState(false);
   const yearRef = useRef(year);
   yearRef.current = year;
 
-  const years = useMemo(() => Array.from({ length: MAX_YEAR - MIN_YEAR + 1 }, (_, i) => MIN_YEAR + i), []);
+  const years = useMemo(
+    () => Array.from({ length: Math.max(1, maxYear - minYear + 1) }, (_, i) => minYear + i),
+    [minYear, maxYear]
+  );
   const isForecast = year > lastHistoricalYear;
-  const span = MAX_YEAR - MIN_YEAR;
+  const span = Math.max(1, maxYear - minYear);
 
   // доля шкалы (0..1) по году
-  const share = (value) => (value - MIN_YEAR) / span;
+  const share = (value) => (value - minYear) / span;
 
   useEffect(() => {
     if (!playing) return undefined;
     const timer = setInterval(() => {
-      if (yearRef.current >= MAX_YEAR) {
+      if (yearRef.current >= maxYear) {
         setPlaying(false);
         return;
       }
       onYearChange(yearRef.current + 1);
     }, PLAY_INTERVAL_MS);
     return () => clearInterval(timer);
-  }, [playing, onYearChange]);
+  }, [playing, onYearChange, maxYear]);
 
   const togglePlay = () => {
-    if (!playing && year >= MAX_YEAR) onYearChange(MIN_YEAR);
+    if (!playing && year >= maxYear) onYearChange(minYear);
     setPlaying((value) => !value);
   };
 
   const step = (delta) => {
     setPlaying(false);
-    onYearChange(Math.min(MAX_YEAR, Math.max(MIN_YEAR, year + delta)));
+    onYearChange(Math.min(maxYear, Math.max(minYear, year + delta)));
   };
 
   return (
     <div className="year-slider" style={{ '--share': share(year), '--forecast-start': share(lastHistoricalYear + 0.5) }}>
       <div className="year-slider__controls">
-        <button type="button" className="icon-button" onClick={() => step(-1)} disabled={year <= MIN_YEAR}
+        <button type="button" className="icon-button" onClick={() => step(-1)} disabled={year <= minYear}
                 aria-label={t('slider.prev')} title={t('slider.prev')}>
           <Icon name="prev" />
         </button>
@@ -60,7 +71,7 @@ export default function YearSlider({ t, year, onYearChange, lastHistoricalYear, 
                 title={playing ? t('slider.pause') : t('slider.play')}>
           <Icon name={playing ? 'pause' : 'play'} />
         </button>
-        <button type="button" className="icon-button" onClick={() => step(1)} disabled={year >= MAX_YEAR}
+        <button type="button" className="icon-button" onClick={() => step(1)} disabled={year >= maxYear}
                 aria-label={t('slider.next')} title={t('slider.next')}>
           <Icon name="next" />
         </button>
@@ -79,8 +90,8 @@ export default function YearSlider({ t, year, onYearChange, lastHistoricalYear, 
         <input
           type="range"
           className="year-slider__input"
-          min={MIN_YEAR}
-          max={MAX_YEAR}
+          min={minYear}
+          max={maxYear}
           step={1}
           value={year}
           aria-label={t('slider.label')}
@@ -89,7 +100,7 @@ export default function YearSlider({ t, year, onYearChange, lastHistoricalYear, 
         />
         <div className="year-slider__ticks" aria-hidden="true">
           {years.map((value) => {
-            const major = value % 5 === 0 || value === MIN_YEAR || value === MAX_YEAR;
+            const major = value % 5 === 0 || value === minYear || value === maxYear;
             return (
               <button
                 key={value}

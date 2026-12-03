@@ -7,7 +7,25 @@ import pytest
 from mcp_server import store, tools
 from mcp_server.store import ToolInputError
 
-pytestmark = pytest.mark.skipif(not __import__('os').path.exists(store.db_path()), reason='demography.db не найдена')
+def _has_full_indicators_db() -> bool:
+    import os
+    import sqlite3
+
+    path = store.db_path()
+    if not os.path.exists(path):
+        return False
+    try:
+        with sqlite3.connect(f'file:{path}?mode=ro', uri=True) as conn:
+            cnt = conn.execute("SELECT COUNT(*) FROM indicators WHERE model='historical'").fetchone()[0]
+            return cnt > 0
+    except sqlite3.Error:
+        return False
+
+
+pytestmark = pytest.mark.skipif(
+    not _has_full_indicators_db(),
+    reason='demography.db не найдена или таблица indicators не загружена',
+)
 
 BELARUS, MINSK, BARANOVICHY_DISTRICT, GOMEL_OBLAST = 699961, 919071, 919075, 919069
 

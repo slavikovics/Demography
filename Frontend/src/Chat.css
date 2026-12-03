@@ -539,6 +539,41 @@
 .composer__counter { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
 .composer__counter--over { color: #e53e3e; font-weight: 700; }
 
+.msg__territories {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.msg__territories-label {
+  font-size: 0.72rem;
+  color: var(--text-soft, #64748b);
+  font-weight: 600;
+}
+
+.territory-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #c7d2fe;
+  background: #eef2ff;
+  color: #3730a3;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.territory-chip:hover {
+  background: #e0e7ff;
+  border-color: #6366f1;
+  transform: translateY(-1px);
+}
+
 /* ====================== адаптивность ====================== */
 
 @media (max-width: 720px) {
