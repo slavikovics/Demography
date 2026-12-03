@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Select from './Select';
 import { LANGUAGES } from './i18n';
 import { MODELS } from './config';
@@ -27,6 +27,25 @@ function ExternalIcon() {
     <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
       <path d="M4.5 2.5h5v5M9.5 2.5l-6.5 6.5" fill="none" stroke="currentColor" strokeWidth="1.5"
             strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function ShareIcon({ copied }) {
+  if (copied) {
+    return (
+      <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path d="M3.2 8.5l3.2 3.2 6.4-7.2" fill="none" stroke="currentColor" strokeWidth="2"
+              strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path d="M6.7 9.3a3.2 3.2 0 0 0 4.5 0l1.8-1.8a3.2 3.2 0 0 0-4.5-4.5l-1 1" fill="none"
+            stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M9.3 6.7a3.2 3.2 0 0 0-4.5 0L3 8.5A3.2 3.2 0 0 0 7.5 13l1-1" fill="none"
+            stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
 }
@@ -72,6 +91,32 @@ export default function Header({
 
   // на странице чата показатель и модель не нужны — остаётся только язык
   const chatMode = tab === 'chat';
+
+  const [copiedLink, setCopiedLink] = useState(false);
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => () => clearTimeout(copyTimerRef.current), []);
+
+  const handleCopyLink = async () => {
+    const url = window.location.href;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const input = document.createElement('input');
+        input.value = url;
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        document.body.removeChild(input);
+      }
+      setCopiedLink(true);
+      clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      // Clipboard API unavailable
+    }
+  };
 
   return (
     <header className="app-header">
@@ -127,6 +172,19 @@ export default function Header({
             </button>
           ))}
         </div>
+
+        <button
+          type="button"
+          className={`header-share-btn${copiedLink ? ' is-copied' : ''}`}
+          onClick={handleCopyLink}
+          title={copiedLink ? t('controls.linkCopied') : t('controls.copyLink')}
+          aria-label={copiedLink ? t('controls.linkCopied') : t('controls.copyLink')}
+        >
+          <ShareIcon copied={copiedLink} />
+          <span className="header-share-btn__text">
+            {copiedLink ? t('controls.linkCopied') : t('controls.copyLink')}
+          </span>
+        </button>
 
         <div className="header-links">
           <a className="header-link" href="https://github.com/slavikovics/Demography" target="_blank" rel="noopener noreferrer">

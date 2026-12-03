@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiUrl, isDerivedMetric } from './config';
 
 // Состояние, которое помнит выбор пользователя между сессиями (если localStorage доступен)
-export function usePersistentState(key, initialValue) {
+export function usePersistentState(key, initialValue, overrideValue) {
   const [value, setValue] = useState(() => {
+    if (overrideValue !== undefined) return overrideValue;
     try {
       const stored = window.localStorage.getItem(key);
       return stored !== null ? JSON.parse(stored) : initialValue;

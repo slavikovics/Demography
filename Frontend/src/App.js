@@ -23,6 +23,7 @@ import {
   lastHistoricalYear,
 } from './config';
 import { useFetchJson, useIndicators, usePersistentState } from './hooks';
+import { buildUrlSearch, parseUrlState } from './utils/urlState';
 
 // страница чата подгружается при первом открытии: markdown-библиотеки не нужны карте и таблице
 const ChatPage = lazy(() => import('./Chat'));
@@ -33,13 +34,15 @@ const TABS = ['map', 'table', 'chat'];
 const pick = (value, allowed, fallback) => (allowed.includes(value) ? value : fallback);
 
 function App() {
-  const [storedLanguage, setLanguage] = usePersistentState('demography.language', 'russian');
-  const [storedModel, setModel] = usePersistentState('demography.model', 'prophet');
-  const [storedIndicator, setIndicator] = usePersistentState('demography.indicator', POPULATION);
-  const [storedTab, setTab] = usePersistentState('demography.tab', 'map');
-  const [year, setYear] = useState(2025);
-  const [selectedRegionId, setSelectedRegionId] = useState(null);
-  const [compareIds, setCompareIds] = useState([]);
+  const initialUrl = useMemo(() => parseUrlState(window.location.search), []);
+
+  const [storedLanguage, setLanguage] = usePersistentState('demography.language', 'russian', initialUrl.language);
+  const [storedModel, setModel] = usePersistentState('demography.model', 'prophet', initialUrl.model);
+  const [storedIndicator, setIndicator] = usePersistentState('demography.indicator', POPULATION, initialUrl.indicator);
+  const [storedTab, setTab] = usePersistentState('demography.tab', 'map', initialUrl.tab);
+  const [year, setYear] = useState(() => initialUrl.year ?? 2025);
+  const [selectedRegionId, setSelectedRegionId] = useState(() => initialUrl.region ?? null);
+  const [compareIds, setCompareIds] = useState(() => initialUrl.compare ?? []);
   const [compareOpen, setCompareOpen] = useState(false);
 
   const indicators = useIndicators();
@@ -77,6 +80,38 @@ function App() {
     document.documentElement.lang = language === 'english' ? 'en' : 'ru';
     document.title = t('app.title');
   }, [language, t]);
+
+  // Синхронизация текущего состояния с адресной строкой для шаринга ссылок
+  useEffect(() => {
+    const nextSearch = buildUrlSearch({
+      tab,
+      indicator,
+      year,
+      model,
+      region: selectedRegionId,
+      compare: compareIds,
+      language,
+    });
+    if (nextSearch !== window.location.search) {
+      const nextUrl = `${window.location.pathname}${nextSearch}${window.location.hash}`;
+      window.history.replaceState(null, '', nextUrl);
+    }
+  }, [tab, indicator, year, model, selectedRegionId, compareIds, language]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const parsed = parseUrlState(window.location.search);
+      if (parsed.tab) setTab(parsed.tab);
+      if (parsed.indicator) setIndicator(parsed.indicator);
+      if (parsed.year !== undefined) setYear(parsed.year);
+      if (parsed.model) setModel(parsed.model);
+      setSelectedRegionId(parsed.region ?? null);
+      if (parsed.compare) setCompareIds(parsed.compare);
+      if (parsed.language) setLanguage(parsed.language);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [setTab, setIndicator, setModel, setLanguage]);
 
   // что показывается в выбранном году: данные Белстата или прогноз модели
   const lastYear = isDerivedMetric(indicator) && metadata.data?.max_historical_year
