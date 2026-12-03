@@ -6,7 +6,9 @@ services:
       context: ./data
       dockerfile: Dockerfile
     volumes:
-      - ./data/:/app/:ro
+      # SQLite WAL-режим требует возможности открыть/создать -shm рядом с БД;
+      # режим только для чтения обеспечивается в SQLite (mode=ro + PRAGMA query_only=ON).
+      - ./data/:/app/
     environment:
       - PYTHONPATH=/app
       - DEMOGRAPHY_DB=/app/demography.db

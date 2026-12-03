@@ -104,3 +104,31 @@ def test_mcp_rank_demographics_invalid_metric(mcp_fixture_db):
 def test_mcp_get_series_ignores_urban_rural_subrows(mcp_fixture_db):
     res = tools.get_series("population", [919130], 2025, 2025)
     assert res["series"][0]["points"]["2025"] == 96597
+
+
+def test_mcp_connect_reads_wal_db_in_readonly_directory(tmp_path, monkeypatch):
+    import os
+
+    ro_dir = tmp_path / "ro_wal"
+    ro_dir.mkdir()
+    db_file = ro_dir / "demography.db"
+
+    conn = sqlite3.connect(str(db_file))
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("CREATE TABLE t (x INTEGER)")
+    conn.execute("INSERT INTO t VALUES (7)")
+    conn.commit()
+    conn.close()
+
+    monkeypatch.setenv("DEMOGRAPHY_DB", str(db_file))
+    os.chmod(db_file, 0o444)
+    os.chmod(ro_dir, 0o555)
+    try:
+        ro_conn = store.connect()
+        try:
+            assert ro_conn.execute("SELECT x FROM t").fetchone() == (7,)
+        finally:
+            ro_conn.close()
+    finally:
+        os.chmod(ro_dir, 0o755)
+        os.chmod(db_file, 0o644)
