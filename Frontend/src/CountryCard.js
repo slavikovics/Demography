@@ -10,6 +10,7 @@ export default function CountryCard({
   maxHistoricalYear,
   model,
   availableModels,
+  modelMetrics = [],
   indicatorInfo,
   source,
 }) {
@@ -55,6 +56,7 @@ export default function CountryCard({
           maxHistoricalYear={maxHistoricalYear}
           model={model}
           availableModels={availableModels}
+          modelMetrics={modelMetrics}
           indicatorInfo={indicatorInfo}
         />
       )}

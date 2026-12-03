@@ -556,6 +556,107 @@
   color: #475569;
 }
 
+.model-accuracy-box {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 0.72rem;
+  color: #334155;
+}
+
+.model-accuracy-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.model-accuracy-title {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #475569;
+}
+
+.model-accuracy-period {
+  font-size: 0.66rem;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+
+.model-accuracy-single {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.model-accuracy-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+.model-accuracy-stat strong {
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.model-best-pill {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 0.64rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.model-accuracy-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.model-accuracy-table th,
+.model-accuracy-table td {
+  padding: 3px 4px;
+  text-align: right;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.model-accuracy-table th {
+  font-size: 0.64rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.model-accuracy-table td.model-accuracy-name {
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.model-accuracy-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.model-accuracy-table tbody tr.is-selected {
+  background: #eef2ff;
+  font-weight: 700;
+  color: #1e293b;
+}
+
 /* ---------- адаптивность ---------- */
 
 @media (max-width: 980px) {

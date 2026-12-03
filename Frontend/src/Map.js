@@ -40,6 +40,7 @@ export default function BelarusDistrictMap({
   maxHistoricalYear,
   model,
   availableModels,
+  modelMetrics = [],
   language,
   indicators,
   indicator,
@@ -172,6 +173,7 @@ export default function BelarusDistrictMap({
           maxHistoricalYear={maxHistoricalYear}
           model={model}
           availableModels={availableModels}
+          modelMetrics={modelMetrics}
           indicatorInfo={indicatorInfo}
           source={source}
         />
@@ -199,6 +201,7 @@ export default function BelarusDistrictMap({
             maxHistoricalYear={maxHistoricalYear}
             model={model}
             availableModels={availableModels}
+            modelMetrics={modelMetrics}
             indicatorInfo={indicatorInfo}
             regionIds={regionIds}
             source={source}

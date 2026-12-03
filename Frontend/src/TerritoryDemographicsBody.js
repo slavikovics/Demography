@@ -34,6 +34,7 @@ export default function TerritoryDemographicsBody({
   maxHistoricalYear = LAST_HISTORICAL_POPULATION_YEAR,
   model,
   availableModels = MODELS,
+  modelMetrics = [],
   indicatorInfo,
   regionIds,
   showTrend = false,
@@ -214,6 +215,22 @@ export default function TerritoryDemographicsBody({
     && Math.abs(scenario.mortality - preset.mortality) < 0.001
     && Math.abs(scenario.migration - preset.migration) < 0.001;
 
+  const { sortedMetrics, bestMetricModel, activeMetric } = useMemo(() => {
+    const valid = modelMetrics.filter((m) => typeof m?.mape === 'number');
+    const sorted = [...valid].sort((a, b) => a.mape - b.mape);
+    return {
+      sortedMetrics: sorted,
+      bestMetricModel: sorted[0]?.model || null,
+      activeMetric: valid.find((m) => m.model === model) || null,
+    };
+  }, [modelMetrics, model]);
+
+  const formatMetricInt = (val) => (
+    typeof val === 'number'
+      ? Math.round(val).toLocaleString(language === 'english' ? 'en-US' : 'ru-RU')
+      : '—'
+  );
+
   const demoData = demographics.data;
 
   return (
@@ -291,6 +308,70 @@ export default function TerritoryDemographicsBody({
                   maxHistoricalYear={maxHistoricalYear}
                   t={t}
                 />
+
+                {sortedMetrics.length > 0 && (
+                  <div className="model-accuracy-box">
+                    <div className="model-accuracy-header">
+                      <span className="model-accuracy-title">{t('model.accuracyTitle')}</span>
+                      {(activeMetric?.evaluated_years || sortedMetrics[0]?.evaluated_years) && (
+                        <span className="model-accuracy-period">
+                          {t('model.accuracyBacktest', {
+                            years: activeMetric?.evaluated_years || sortedMetrics[0].evaluated_years,
+                          })}
+                        </span>
+                      )}
+                    </div>
+
+                    {compareModels ? (
+                      <table className="model-accuracy-table">
+                        <thead>
+                          <tr>
+                            <th />
+                            <th>{t('model.mape')}</th>
+                            <th>{t('model.mae')}</th>
+                            <th>{t('model.rmse')}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {sortedMetrics.map((m) => (
+                            <tr
+                              key={m.model}
+                              className={m.model === model ? 'is-selected' : undefined}
+                            >
+                              <td className="model-accuracy-name">
+                                <span>{t(`model.${m.model}`)}</span>
+                                {m.model === bestMetricModel && (
+                                  <span className="model-best-pill">{t('model.best')}</span>
+                                )}
+                              </td>
+                              <td>{m.mape.toFixed(2)}%</td>
+                              <td>{formatMetricInt(m.mae)}</td>
+                              <td>{formatMetricInt(m.rmse)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    ) : activeMetric && (
+                      <div className="model-accuracy-single">
+                        <span className="model-accuracy-stat">
+                          <span>{t('model.mape')}</span>
+                          <strong>{activeMetric.mape.toFixed(2)}%</strong>
+                        </span>
+                        <span className="model-accuracy-stat">
+                          <span>{t('model.mae')}</span>
+                          <strong>{formatMetricInt(activeMetric.mae)}</strong>
+                        </span>
+                        <span className="model-accuracy-stat">
+                          <span>{t('model.rmse')}</span>
+                          <strong>{formatMetricInt(activeMetric.rmse)}</strong>
+                        </span>
+                        {activeMetric.model === bestMetricModel && (
+                          <span className="model-best-pill">{t('model.best')}</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>

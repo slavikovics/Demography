@@ -33,6 +33,7 @@ function ExternalIcon() {
 
 export default function Header({
   t, language, onLanguageChange, model, onModelChange, availableModels = MODELS,
+  modelMetrics = [],
   tab, onTabChange, indicators, indicator, onIndicatorChange,
 }) {
   const indicatorOptions = useMemo(
@@ -40,7 +41,27 @@ export default function Header({
     [indicators, language, t]
   );
 
-  const modelOptions = availableModels.map((value) => ({ value, label: t(`model.${value}`) }));
+  const modelOptions = useMemo(() => {
+    const byModel = new Map(modelMetrics.map((m) => [m.model, m]));
+    let bestModel = null;
+    let bestMape = Infinity;
+    modelMetrics.forEach((m) => {
+      if (typeof m.mape === 'number' && m.mape < bestMape) {
+        bestMape = m.mape;
+        bestModel = m.model;
+      }
+    });
+    return availableModels.map((value) => {
+      const m = byModel.get(value);
+      const hasMape = typeof m?.mape === 'number';
+      return {
+        value,
+        label: t(`model.${value}`),
+        meta: hasMape ? `MAPE ${m.mape.toFixed(2)}%` : undefined,
+        highlight: value === bestModel,
+      };
+    });
+  }, [availableModels, modelMetrics, t]);
   const languageOptions = LANGUAGES.map(({ value, label }) => ({ value, label }));
 
   const tabs = [

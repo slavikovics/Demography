@@ -179,7 +179,14 @@ export default function Select({ label, value, options, onChange, disabled = fal
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => choose(index)}
                 >
-                  <span className="select__option-label">{option.label}</span>
+                  <span className="select__option-main">
+                    <span className="select__option-label">{option.label}</span>
+                    {option.meta && (
+                      <span className={`select__option-meta${option.highlight ? ' select__option-meta--best' : ''}`}>
+                        {option.meta}
+                      </span>
+                    )}
+                  </span>
                   {option.value === value && <Check />}
                 </div>
               </div>

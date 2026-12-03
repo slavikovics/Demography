@@ -49,6 +49,7 @@ function App() {
   const availableModels = metadata.data?.forecast_models?.length
     ? metadata.data.forecast_models
     : MODELS;
+  const modelMetrics = metadata.data?.model_metrics || [];
   const regions = metadata.data?.regions || [];
 
   const language = pick(storedLanguage, LANGUAGES.map((item) => item.value), 'russian');
@@ -123,6 +124,7 @@ function App() {
         model={model}
         onModelChange={setModel}
         availableModels={availableModels}
+        modelMetrics={modelMetrics}
         tab={tab}
         onTabChange={setTab}
         indicators={indicators}
@@ -139,6 +141,7 @@ function App() {
             maxHistoricalYear={lastYear}
             model={model}
             availableModels={availableModels}
+            modelMetrics={modelMetrics}
             language={language}
             indicators={indicators}
             indicator={indicator}

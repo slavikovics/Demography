@@ -13,6 +13,7 @@ export default function DistrictPanel({
   maxHistoricalYear,
   model,
   availableModels,
+  modelMetrics = [],
   indicatorInfo,
   regionIds,
   source,
@@ -70,6 +71,7 @@ export default function DistrictPanel({
         maxHistoricalYear={maxHistoricalYear}
         model={model}
         availableModels={availableModels}
+        modelMetrics={modelMetrics}
         indicatorInfo={indicatorInfo}
         regionIds={regionIds}
         showTrend
