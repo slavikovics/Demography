@@ -49,7 +49,7 @@ export function parseUrlState(search = '') {
     result.region = region;
   }
 
-  const compareRaw = params.get('compare');
+  const compareRaw = params.get('ids') || params.get('compare');
   if (compareRaw) {
     const seen = new Set();
     const ids = [];
@@ -77,6 +77,7 @@ export function parseUrlState(search = '') {
 
 export function buildUrlSearch({
   tab = 'map',
+  view,
   indicator,
   year,
   model,
@@ -85,15 +86,21 @@ export function buildUrlSearch({
   language = 'russian',
 }) {
   const params = new URLSearchParams();
-  params.set('tab', tab);
+  const activeView = view || tab;
 
-  if (tab !== 'chat') {
+  // Legacy callers pass `tab` without `view`; route-based callers pass `view`
+  if (!view) {
+    params.set('tab', tab);
+  }
+
+  if (activeView !== 'chat') {
     if (indicator) params.set('indicator', indicator);
     if (typeof year === 'number' && Number.isFinite(year)) params.set('year', String(year));
     if (model) params.set('model', model);
-    if (tab === 'map' && region) params.set('region', String(region));
+    if (activeView === 'map' && region) params.set('region', String(region));
     if (Array.isArray(compare) && compare.length > 0) {
-      params.set('compare', compare.slice(0, MAX_COMPARE_IDS).join(','));
+      const key = activeView === 'compare' ? 'ids' : 'compare';
+      params.set(key, compare.slice(0, MAX_COMPARE_IDS).join(','));
     }
   }
 

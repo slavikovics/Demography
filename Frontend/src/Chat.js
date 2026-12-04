@@ -12,11 +12,6 @@ const BOTTOM_THRESHOLD_PX = 80;
 function EmptyState({ t, onPick }) {
   return (
     <div className="chat-empty">
-      <span className="chat-empty__mark" aria-hidden="true">
-        <svg width="30" height="30" viewBox="0 0 20 20" focusable="false">
-          <path d="M4 5.5A2.5 2.5 0 016.5 3h7A2.5 2.5 0 0116 5.5v5A2.5 2.5 0 0113.5 13H9l-3.5 3v-3A2.5 2.5 0 014 10.5v-5z" fill="#fff" />
-        </svg>
-      </span>
       <h2 className="chat-empty__title">{t('chat.empty.title')}</h2>
       <p className="chat-empty__subtitle">{t('chat.empty.subtitle')}</p>
       <div className="chat-empty__label">{t('chat.suggestions')}</div>

@@ -1,25 +1,23 @@
-import TerritoryDemographicsBody from './TerritoryDemographicsBody';
+import TerritoryStats from './TerritoryStats';
 
 function Badge({ source }) {
   return <span className={`badge${source.isForecast ? ' badge--forecast' : ''}`}>{source.label}</span>;
 }
 
-// Боковая панель выбранного района (обзор + динамика, половозрастная пирамида и город/село)
+// Компактная превью-панель выбранного района на карте (основные цифры + «Подробнее» и «+ Сравнить»)
 export default function DistrictPanel({
   t,
   language,
   feature,
   year,
-  maxHistoricalYear,
   model,
-  availableModels,
-  modelMetrics = [],
   indicatorInfo,
   regionIds,
   source,
   isCompared = false,
   compareFull = false,
   onToggleCompare,
+  onOpenDetails,
   onClose,
 }) {
   if (!feature) return null;
@@ -35,20 +33,7 @@ export default function DistrictPanel({
             <span>{t('common.year')}: <strong>{year}</strong></span>
             <span>{t('common.regionId')}: <strong>{regionId}</strong></span>
           </div>
-          <div className="card-header__actions-row">
-            <Badge source={source} />
-            {onToggleCompare && (
-              <button
-                type="button"
-                className={`compare-toggle-btn${isCompared ? ' is-active' : ''}`}
-                disabled={!isCompared && compareFull}
-                title={!isCompared && compareFull ? t('compare.limitReached') : undefined}
-                onClick={() => onToggleCompare(regionId)}
-              >
-                {isCompared ? t('compare.added') : t('compare.add')}
-              </button>
-            )}
-          </div>
+          <Badge source={source} />
         </div>
         <button
           type="button"
@@ -63,19 +48,46 @@ export default function DistrictPanel({
         </button>
       </header>
 
-      <TerritoryDemographicsBody
-        t={t}
-        language={language}
-        territoryId={regionId}
-        year={year}
-        maxHistoricalYear={maxHistoricalYear}
-        model={model}
-        availableModels={availableModels}
-        modelMetrics={modelMetrics}
-        indicatorInfo={indicatorInfo}
-        regionIds={regionIds}
-        showTrend
-      />
+      <div className="card-body">
+        <TerritoryStats
+          t={t}
+          language={language}
+          territoryId={regionId}
+          year={year}
+          model={model}
+          indicatorInfo={indicatorInfo}
+          regionIds={regionIds}
+          showTrend
+        />
+      </div>
+
+      {(onOpenDetails || onToggleCompare) && (
+        <footer className="side-panel__footer side-panel__footer--actions">
+          {onOpenDetails && (
+            <button
+              type="button"
+              className="expand-details-btn"
+              onClick={() => onOpenDetails(regionId)}
+            >
+              <span>{t('panel.expandDetails')}</span>
+              <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                <path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          )}
+          {onToggleCompare && (
+            <button
+              type="button"
+              className={`compare-toggle-btn compare-toggle-btn--block${isCompared ? ' is-active' : ''}`}
+              disabled={!isCompared && compareFull}
+              title={!isCompared && compareFull ? t('compare.limitReached') : undefined}
+              onClick={() => onToggleCompare(regionId)}
+            >
+              {isCompared ? t('compare.added') : t('compare.add')}
+            </button>
+          )}
+        </footer>
+      )}
     </aside>
   );
 }

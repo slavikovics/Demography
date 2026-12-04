@@ -149,6 +149,40 @@ def _population(weights: Dict[tuple, int], territory_id: int, year: int) -> Opti
     return None
 
 
+def recover_missing_migration_records(records: List[IndicatorRecord]) -> int:
+    """Восстанавливает одиночный пропуск среди (прибывшие, выбывшие, сальдо) по тождеству
+    net_migration = immigrants - emigrants до слияния городов областного подчинения."""
+    imm_code = '10101300001'
+    emi_code = '10101300002'
+    net_code = '10101300003'
+    mig_codes = (imm_code, emi_code, net_code)
+
+    by_pair: Dict[tuple, Dict[str, IndicatorRecord]] = {}
+    for rec in records:
+        if rec.indicator_code in mig_codes:
+            by_pair.setdefault((rec.territory_id, rec.year), {})[rec.indicator_code] = rec
+
+    recovered = 0
+    for (tid, yr), bucket in by_pair.items():
+        if len(bucket) != 2:
+            continue
+        sample = next(iter(bucket.values()))
+        unit = sample.unit
+        if imm_code in bucket and net_code in bucket and emi_code not in bucket:
+            val = round(bucket[imm_code].value - bucket[net_code].value, 2)
+            records.append(IndicatorRecord(tid, emi_code, yr, val, unit, sample.model))
+            recovered += 1
+        elif emi_code in bucket and net_code in bucket and imm_code not in bucket:
+            val = round(bucket[emi_code].value + bucket[net_code].value, 2)
+            records.append(IndicatorRecord(tid, imm_code, yr, val, unit, sample.model))
+            recovered += 1
+        elif imm_code in bucket and emi_code in bucket and net_code not in bucket:
+            val = round(bucket[imm_code].value - bucket[emi_code].value, 2)
+            records.append(IndicatorRecord(tid, net_code, yr, val, unit, sample.model))
+            recovered += 1
+    return recovered
+
+
 def merge_regional_cities(records: List[IndicatorRecord], weights: Dict[tuple, int]) -> Dict[str, int]:
     """Аналог process_regional_cities для населения: показатели города областного
     подчинения добавляются к району (записи самих городов остаются как есть).
@@ -217,6 +251,10 @@ def get_indicator_records(indicator_codes=None, years=None, workers: int = 4) ->
         for (code, year), part in pool.map(run, tasks):
             print(f'[indicators] {code} {INDICATORS[code][0]} {year}: {len(part)} values')
             records.extend(part)
+
+    recovered = recover_missing_migration_records(records)
+    if recovered:
+        print(f"[indicators] recovered {recovered} missing migration values via identity")
 
     stats = merge_regional_cities(records, build_population_weights())
     print(f"[indicators] regional cities merged into districts: {stats['merged']} values, skipped: {stats['skipped']}")

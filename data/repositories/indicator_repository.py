@@ -74,6 +74,13 @@ class IndicatorRepository:
             (indicator_code, model))
         return [row[0] for row in rows]
 
+    def get_all_available_years(self, indicator_code: str) -> List[int]:
+        """All distinct years (historical + forecast) that have data for this indicator."""
+        rows = self._fetch(
+            'SELECT DISTINCT year FROM indicators WHERE indicator_code = ? ORDER BY year',
+            (indicator_code,))
+        return [row[0] for row in rows]
+
     def get_territory_ids(self, indicator_code: str) -> List[int]:
         rows = self._fetch(
             "SELECT DISTINCT territory_id FROM indicators WHERE indicator_code = ? AND model = 'historical'",

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import L from 'leaflet';
 import { MapContainer, TileLayer, ZoomControl, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -37,6 +37,8 @@ export default function BelarusDistrictMap({
   t,
   geoJson,
   year,
+  onYearChange,
+  availableYears = null,
   maxHistoricalYear,
   model,
   availableModels,
@@ -50,13 +52,14 @@ export default function BelarusDistrictMap({
   compareIds = [],
   compareFull = false,
   onToggleCompare,
+  onOpenTerritory,
 }) {
   const derivedMode = isDerivedMetric(indicator);
   const derivedMeta = DERIVED_METRIC_MAP[indicator] || null;
   const indicatorMeta = !derivedMode ? indicators.find((item) => item.code === indicator) : null;
 
   const extData = useIndicatorValues(!derivedMode ? indicator : null, year, model);
-  const mapSummary = useMapSummary(derivedMode, year, model, 'district');
+  const mapSummary = useMapSummary(derivedMode, year, model, 'all');
   const signed = isSigned(indicator);
 
   const featureById = useMemo(() => {
@@ -101,39 +104,40 @@ export default function BelarusDistrictMap({
     : indicatorName(indicatorMeta, language);
 
   // Для режима «Население» показываем легенду карты, но не дублируем карточку показателя над блоком населения
-  const indicatorInfo = !derivedMode && indicatorMeta
-    ? {
+  const indicatorInfo = useMemo(() => {
+    if (!derivedMode && indicatorMeta) {
+      return {
         code: indicator,
         name: metricTitle,
         unit,
         values: activeValues,
         noData,
         signed,
-      }
-    : (derivedMode && indicator !== POPULATION
-        ? {
-            code: indicator,
-            name: metricTitle,
-            unit,
-            values: activeValues,
-            noData,
-            signed,
-            isDerived: true,
-          }
-        : null);
+      };
+    }
+    if (derivedMode && indicator !== POPULATION) {
+      return {
+        code: indicator,
+        name: metricTitle,
+        unit,
+        values: activeValues,
+        noData,
+        signed,
+        isDerived: true,
+      };
+    }
+    return null;
+  }, [derivedMode, indicatorMeta, indicator, metricTitle, unit, activeValues, noData, signed]);
 
-  // Large SVG viewport padding prevents clipping off-screen districts during flyTo/pan animations
-  const svgRenderer = useMemo(() => L.svg({ padding: 2 }), []);
+  // Balanced SVG viewport padding avoids clipping during pan/flyTo without 25x paint overhead
+  const svgRenderer = useMemo(() => L.svg({ padding: 0.5 }), []);
+
+  const handleFeatureSelect = useCallback(
+    (feat) => onSelectRegion(feat?.properties?.regionId ?? null),
+    [onSelectRegion]
+  );
 
   const selectedFeature = selectedRegionId ? featureById[selectedRegionId] || null : null;
-  const layerKey = [
-    indicator,
-    year,
-    model,
-    language,
-    loading ? 'loading' : 'ready',
-    Object.keys(activeValues).length,
-  ].join('|');
 
   return (
     <div className={`map-stage${selectedFeature ? ' map-stage--panel' : ''}`}>
@@ -141,7 +145,8 @@ export default function BelarusDistrictMap({
         bounds={BELARUS_BOUNDS}
         boundsOptions={{ padding: [24, 24] }}
         minZoom={5}
-        maxBounds={[[48.5, 18], [59, 38]]}
+        /* Generous margin around Belarus so border districts center cleanly at zoom 7.5 on wide screens without maxBounds snap-back */
+        maxBounds={[[45, 12], [62, 44]]}
         zoomSnap={0.25}
         zoomControl={false}
         attributionControl={false}
@@ -154,8 +159,7 @@ export default function BelarusDistrictMap({
           geoJson={geoJson}
           language={language}
           selectedId={selectedRegionId}
-          onFeatureSelect={(feat) => onSelectRegion(feat?.properties?.regionId ?? null)}
-          layerKey={layerKey}
+          onFeatureSelect={handleFeatureSelect}
           colorOf={colorScale.colorOf}
           values={activeValues}
           noData={noData}
@@ -170,12 +174,10 @@ export default function BelarusDistrictMap({
           t={t}
           language={language}
           year={year}
-          maxHistoricalYear={maxHistoricalYear}
           model={model}
-          availableModels={availableModels}
-          modelMetrics={modelMetrics}
           indicatorInfo={indicatorInfo}
           source={source}
+          onOpenDetails={onOpenTerritory}
         />
         {!loading && (
           <IndicatorLegend
@@ -186,6 +188,8 @@ export default function BelarusDistrictMap({
             buckets={colorScale.buckets}
             noData={noData}
             year={year}
+            availableYears={availableYears}
+            onYearChange={onYearChange}
             signed={signed}
           />
         )}
@@ -198,16 +202,14 @@ export default function BelarusDistrictMap({
             language={language}
             feature={selectedFeature}
             year={year}
-            maxHistoricalYear={maxHistoricalYear}
             model={model}
-            availableModels={availableModels}
-            modelMetrics={modelMetrics}
             indicatorInfo={indicatorInfo}
             regionIds={regionIds}
             source={source}
             isCompared={compareIds.includes(selectedFeature.properties.regionId)}
             compareFull={compareFull}
             onToggleCompare={onToggleCompare}
+            onOpenDetails={onOpenTerritory}
             onClose={() => onSelectRegion(null)}
           />
         </div>

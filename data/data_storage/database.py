@@ -261,6 +261,9 @@ class DemographyDatabase:
     def get_indicator_years(self, indicator_code: str, model: str = "historical"):
         return self.indicator_repo.get_available_years(indicator_code, model)
 
+    def get_indicator_all_years(self, indicator_code: str):
+        return self.indicator_repo.get_all_available_years(indicator_code)
+
     def get_indicator_table(
         self,
         indicator_code: str,

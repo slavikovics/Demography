@@ -197,6 +197,10 @@
 
 .tick:hover { color: #fff; }
 .tick--forecast { color: rgba(251, 211, 141, 0.75); }
+.tick--unavailable { opacity: 0.34; }
+.tick--unavailable .tick__label { text-decoration: line-through; }
+.tick--unavailable.tick--active { opacity: 1; }
+.tick--unavailable.tick--active .tick__label { text-decoration: none; background: #64748b; box-shadow: none; }
 
 .tick--active { color: #fff; }
 .tick--active .tick__mark { background: #4fd1c5; opacity: 1; }

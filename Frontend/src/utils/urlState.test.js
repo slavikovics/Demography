@@ -50,5 +50,20 @@ describe('urlState', () => {
       language: 'english',
     });
     expect(chatQs).toBe('?tab=chat&lang=en');
+
+    const compareQs = buildUrlSearch({
+      view: 'compare',
+      indicator: 'urban_share',
+      year: 2025,
+      model: 'exponential',
+      compare: [919071, 919130],
+    });
+    expect(compareQs).toBe('?indicator=urban_share&year=2025&model=exponential&ids=919071%2C919130');
+    expect(parseUrlState(compareQs)).toEqual({
+      indicator: 'urban_share',
+      year: 2025,
+      model: 'exponential',
+      compare: [919071, 919130],
+    });
   });
 });
