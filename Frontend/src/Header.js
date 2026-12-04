@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import Select from './Select';
 import { LANGUAGES } from './i18n';
-import { MODELS } from './config';
+import { MODELS, POPULATION } from './config';
 import { buildIndicatorOptions } from './indicators';
 import './Header.css';
 
@@ -24,6 +24,7 @@ export default function Header({
     [indicators, language, t]
   );
 
+  const showPopulationMetrics = tab !== 'territory' || indicator === POPULATION;
   const modelOptions = useMemo(() => {
     const byModel = new Map(modelMetrics.map((m) => [m.model, m]));
     let bestModel = null;
@@ -36,15 +37,15 @@ export default function Header({
     });
     return availableModels.map((value) => {
       const m = byModel.get(value);
-      const hasMape = typeof m?.mape === 'number';
+      const hasMape = showPopulationMetrics && typeof m?.mape === 'number';
       return {
         value,
         label: t(`model.${value}`),
         meta: hasMape ? `MAPE ${m.mape.toFixed(2)}%` : undefined,
-        highlight: value === bestModel,
+        highlight: showPopulationMetrics && value === bestModel,
       };
     });
-  }, [availableModels, modelMetrics, t]);
+  }, [availableModels, modelMetrics, showPopulationMetrics, t]);
   const languageOptions = LANGUAGES.map(({ value, label }) => ({ value, label }));
 
   const tabs = [
@@ -53,20 +54,25 @@ export default function Header({
     { value: 'chat', label: t('nav.chat') },
   ];
 
-  // на странице чата показатель и модель не нужны
-  const chatMode = tab === 'chat';
+  const showDataControls = tab !== 'chat';
 
   return (
     <header className="app-header">
       <div className="brand">
         <div className="brand__text">
-          <h1 className="brand__title">{t('app.title')}</h1>
+          <h1 className="brand__title">
+            <a href="/" className="brand__link" onClick={(event) => {
+              if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              onTabChange('map');
+            }}>{t('app.title')}</a>
+          </h1>
           <p className="brand__subtitle">{t('app.subtitle')}</p>
         </div>
       </div>
 
-      <div className={`header-controls${chatMode ? ' header-controls--compact' : ''}`}>
-        {!chatMode && (
+      <div className={`header-controls${showDataControls ? '' : ' header-controls--compact'}`}>
+        {showDataControls && (
           <Select
             className="header-controls__indicator"
             label={t('controls.indicator')}
@@ -75,7 +81,7 @@ export default function Header({
             onChange={onIndicatorChange}
           />
         )}
-        {!chatMode && (
+        {showDataControls && (
           <Select
             className="header-controls__model"
             label={t('controls.model')}

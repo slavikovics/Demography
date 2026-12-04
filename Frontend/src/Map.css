@@ -90,6 +90,12 @@
 
 .card-header__meta strong { font-weight: 700; }
 
+.card-header__region {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .card-header__close {
   flex: 0 0 auto;
   display: inline-flex;
@@ -496,7 +502,7 @@
   gap: 8px;
 }
 
-.urban-stat {
+.demographic-stat {
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 10px;
@@ -507,11 +513,11 @@
   gap: 2px;
 }
 
-.urban-stat__label { font-size: 0.68rem; color: #64748b; text-transform: uppercase; font-weight: 600; }
-.urban-stat__value { font-size: 0.95rem; font-weight: 700; }
-.urban-stat__value--urban { color: #4338ca; }
-.urban-stat__value--rural { color: #15803d; }
-.urban-stat__share { font-size: 0.72rem; color: #475569; font-weight: 600; }
+.demographic-stat__label { font-size: 0.68rem; color: #64748b; text-transform: uppercase; font-weight: 600; }
+.demographic-stat__value { font-size: 0.95rem; font-weight: 700; }
+.demographic-stat__value--urban { color: #4338ca; }
+.demographic-stat__value--rural { color: #15803d; }
+.demographic-stat__share { font-size: 0.72rem; color: #475569; font-weight: 600; }
 
 .pop-trend-block {
   border-top: 1px solid #e2e8f0;
@@ -552,11 +558,6 @@
   border: 1px solid #e2e8f0;
   border-radius: 12px;
   padding: 12px 14px;
-}
-
-.demographics-card .scenario-sliders {
-  background: #fff;
-  padding: 14px 16px;
 }
 
 .scenario-kpis {

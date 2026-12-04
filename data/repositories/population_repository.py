@@ -840,6 +840,7 @@ class PopulationRepository:
         level: str = "district",
         parent_id: Optional[int] = None,
         search: Optional[str] = None,
+        territory_id: Optional[int] = None,
     ) -> List[dict]:
         if level not in ALLOWED_LEVELS:
             raise ValueError(f"Invalid level: {level}")
@@ -947,6 +948,10 @@ class PopulationRepository:
                     year,
                     resolved_model,
                 ]
+
+                if territory_id is not None:
+                    filters.append("p.territory_id = ?")
+                    params.append(territory_id)
 
                 if level == "district":
                     excl_sql, excl_params = self._district_exclusion_clause("t")
@@ -1170,6 +1175,18 @@ class PopulationRepository:
         nulls = [r for r in rows if r.get(sort_key) is None]
         non_null.sort(key=_sort_value, reverse=reverse)
         return non_null + nulls
+
+    def get_derived_series(self, territory_id: int, indicator: str) -> List[dict]:
+        cutoff = self.get_max_historical_year()
+        points = []
+        for point in self.get_population_timeseries(territory_id, gender="Total"):
+            year, model = point["year"], point["model"]
+            if (year <= cutoff) != (model == "historical"):
+                continue
+            rows = self._fetch_enriched_rows(year, model, level="all", territory_id=territory_id)
+            if rows and rows[0][indicator] is not None:
+                points.append({"year": year, "model": model, "value": rows[0][indicator]})
+        return points
 
     def get_map_summary(self, year: int, model: str, level: str = "district") -> List[dict]:
         return self._fetch_enriched_rows(year=year, model=model, level=level)

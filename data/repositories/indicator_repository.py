@@ -60,13 +60,14 @@ class IndicatorRepository:
         ''', (indicator_code, year, model))
 
     def get_series(self, indicator_code: str, territory_id: int, model: str = 'historical') -> List[tuple]:
-        """Временной ряд показателя для территории."""
-        return self._fetch('''
+        filters = "" if model == "all" else " AND model = ?"
+        params = (indicator_code, territory_id) if model == "all" else (indicator_code, territory_id, model)
+        return self._fetch(f"""
             SELECT territory_id, indicator_code, year, value, unit, model
             FROM indicators
-            WHERE indicator_code = ? AND territory_id = ? AND model = ?
-            ORDER BY year
-        ''', (indicator_code, territory_id, model))
+            WHERE indicator_code = ? AND territory_id = ?{filters}
+            ORDER BY year, model
+        """, params)
 
     def get_available_years(self, indicator_code: str, model: str = 'historical') -> List[int]:
         rows = self._fetch(

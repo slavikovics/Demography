@@ -81,7 +81,7 @@ export function buildColorScale(values, signed, regionIds) {
 export function computeRank(values, regionId, regionIds) {
   const idSet = new Set(regionIds.map(Number));
   const own = values[regionId];
-  if (own === undefined || own === null) return null;
+  if (!idSet.has(Number(regionId)) || !isDistrictId(regionId) || own === undefined || own === null) return null;
 
   const others = Object.entries(values).filter(
     ([id, val]) => val !== undefined && val !== null && idSet.has(Number(id)) && isDistrictId(id)

@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import PageYearControl from './PageYearControl';
 import TerritoryDemographicsBody from '../TerritoryDemographicsBody';
 import {
   BELARUS_ID,
@@ -21,19 +22,19 @@ export default function TerritoryPage({
   t,
   language,
   territoryId,
-  section = 'overview',
+  section: requestedSection = 'overview',
   onSectionChange,
   year,
   onYearChange,
   minYear = MIN_YEAR,
   maxYear = MAX_YEAR,
   maxHistoricalYear,
+  indicatorHistoricalYear = maxHistoricalYear,
   model,
   availableModels,
   modelMetrics = [],
   indicators = [],
   indicator = POPULATION,
-  source,
   geoJson,
   regions = [],
   districtNameById,
@@ -47,8 +48,19 @@ export default function TerritoryPage({
   const derivedMeta = DERIVED_METRIC_MAP[indicator] || null;
   const indicatorMeta = !derivedMode ? indicators.find((item) => item.code === indicator) : null;
 
-  const extData = useIndicatorValues(!derivedMode ? indicator : null, year, model);
-  const mapSummary = useMapSummary(derivedMode && indicator !== POPULATION, year, model, 'all');
+  const section = indicator === POPULATION ? requestedSection : 'overview';
+  useEffect(() => {
+    if (section !== requestedSection) onSectionChange?.(section);
+  }, [section, requestedSection, onSectionChange]);
+
+  const overview = section === 'overview';
+  const isForecast = overview && year > indicatorHistoricalYear;
+  const sourceLabel = section === 'scenario'
+    ? t('scenario.cohortModel')
+    : t(isForecast ? 'source.forecast' : 'source.historical');
+
+  const extData = useIndicatorValues(overview && !derivedMode ? indicator : null, year, model);
+  const mapSummary = useMapSummary(overview && derivedMode && indicator !== POPULATION, year, model, 'all');
   const signed = isSigned(indicator);
 
   const regionIds = useMemo(
@@ -70,7 +82,7 @@ export default function TerritoryPage({
   }, [derivedMode, derivedMeta, indicator, extData.values, mapSummary.rows]);
 
   const indicatorInfo = useMemo(() => {
-    if (indicator === POPULATION) return null;
+    if (!overview || indicator === POPULATION) return null;
     if (derivedMode) {
       return {
         code: indicator,
@@ -78,6 +90,8 @@ export default function TerritoryPage({
         unit: derivedMetricUnit(indicator, language),
         values: activeValues,
         noData: !mapSummary.loading && Object.keys(activeValues).length === 0,
+        loading: mapSummary.loading,
+        error: mapSummary.error,
         signed,
         isDerived: true,
       };
@@ -88,10 +102,12 @@ export default function TerritoryPage({
       unit: extData.unit,
       values: extData.values,
       noData: extData.noData || Boolean(extData.error),
+      loading: extData.loading,
+      error: extData.error,
       signed,
       isDerived: false,
     };
-  }, [indicator, derivedMode, t, language, activeValues, mapSummary.loading, signed, indicatorMeta, extData]);
+  }, [overview, indicator, derivedMode, t, language, activeValues, mapSummary.loading, mapSummary.error, signed, indicatorMeta, extData]);
 
   const territoryTitle = useMemo(() => {
     if (isRepublic) return t('common.republic');
@@ -113,13 +129,10 @@ export default function TerritoryPage({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onBackToMap, isDistrictOnMap, territoryId]);
 
-  const yearsList = useMemo(
-    () => Array.from({ length: Math.max(1, maxYear - minYear + 1) }, (_, i) => minYear + i),
-    [minYear, maxYear]
-  );
+
 
   return (
-    <div className="full-page">
+    <div className="full-page territory-page">
       <div className="full-page__container">
         <header className="full-page__header">
           <div className="full-page__header-left">
@@ -137,45 +150,17 @@ export default function TerritoryPage({
               <h2 className="full-page__title">{territoryTitle}</h2>
               <div className="full-page__meta">
                 <span>{t('common.regionId')}: <strong>{territoryId}</strong></span>
-                <span className={`badge badge--inline${source.isForecast ? ' badge--forecast' : ''}`}>
-                  {source.label}
+                <span className={`badge badge--inline${isForecast || section === 'scenario' ? ' badge--forecast' : ''}`}>
+                  {sourceLabel}
                 </span>
               </div>
             </div>
           </div>
 
           <div className="full-page__header-right">
-            <div className="year-stepper" aria-label={t('slider.label')}>
-              <button
-                type="button"
-                className="year-stepper__btn"
-                disabled={year <= minYear}
-                onClick={() => onYearChange(Math.max(minYear, year - 1))}
-                aria-label={t('slider.prev')}
-              >
-                ‹
-              </button>
-              <select
-                className="year-stepper__select"
-                value={year}
-                aria-label={t('common.year')}
-                onChange={(e) => onYearChange(Number(e.target.value))}
-              >
-                {yearsList.map((yr) => (
-                  <option key={yr} value={yr}>{yr}</option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className="year-stepper__btn"
-                disabled={year >= maxYear}
-                onClick={() => onYearChange(Math.min(maxYear, year + 1))}
-                aria-label={t('slider.next')}
-              >
-                ›
-              </button>
-            </div>
-
+            {section !== 'scenario' && (
+              <PageYearControl t={t} year={year} minYear={minYear} maxYear={maxYear} onChange={onYearChange} />
+            )}
             {isDistrictOnMap && onToggleCompare && (
               <button
                 type="button"
@@ -190,24 +175,25 @@ export default function TerritoryPage({
           </div>
         </header>
 
-        <section className="full-page__card">
+        <div className="territory-page__content">
           <TerritoryDemographicsBody
+            key={territoryId}
             t={t}
             language={language}
             territoryId={territoryId}
             year={year}
+            indicatorHistoricalYear={indicatorHistoricalYear}
             maxHistoricalYear={maxHistoricalYear}
             model={model}
             availableModels={availableModels}
             modelMetrics={modelMetrics}
             indicatorInfo={indicatorInfo}
             regionIds={regionIds}
-            showTrend={!isRepublic}
             activeTab={section}
             onTabChange={onSectionChange}
             layout="full"
           />
-        </section>
+        </div>
       </div>
     </div>
   );

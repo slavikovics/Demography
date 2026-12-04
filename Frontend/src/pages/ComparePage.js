@@ -1,268 +1,113 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
+import ModelAccuracy from '../ModelAccuracy';
 import AgePyramidChart from '../AgePyramidChart';
 import TimeSeriesChart from '../TimeSeriesChart';
 import { COMPARE_COLORS, MAX_COMPARE } from '../ComparePanel';
-import {
-  apiUrl,
-  isDerivedMetric,
-  LAST_HISTORICAL_POPULATION_YEAR,
-  MAX_YEAR,
-  MIN_YEAR,
-  POPULATION,
-} from '../config';
+import { apiUrl, isDerivedMetric, LAST_HISTORICAL_POPULATION_YEAR, MAX_YEAR, MIN_YEAR, POPULATION } from '../config';
 import { formatNumber, formatSigned, localizeUnit } from '../format';
-import { useFetchJson, useIndicatorValues } from '../hooks';
-import {
-  derivedMetricLabel,
-  derivedMetricUnit,
-  indicatorName,
-  isSigned,
-} from '../indicators';
+import { useIndicatorValues, useYearlyFetchJson } from '../hooks';
+import { derivedMetricLabel, derivedMetricUnit, indicatorName, isSigned } from '../indicators';
+import Select from '../Select';
+import PageYearControl from './PageYearControl';
 import './FullPage.css';
 
-function computeGrowthSeries(points) {
-  const out = [];
-  for (let i = 1; i < points.length; i += 1) {
-    const prev = points[i - 1];
-    const curr = points[i];
-    if (prev.people > 0 && curr.year === prev.year + 1) {
-      out.push({
-        year: curr.year,
-        people: Number((((curr.people - prev.people) / prev.people) * 100).toFixed(2)),
+function useComparisonData(urls, delay = 0) {
+  const [result, setResult] = useState(null);
+
+  useEffect(() => {
+    if (!urls.length) return undefined;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      const responses = await Promise.allSettled(urls.map(async ([id, url]) => {
+        const response = await fetch(url, { signal: controller.signal });
+        if (response.status === 404) return [id, null];
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return [id, await response.json()];
+      }));
+      if (controller.signal.aborted) return;
+      setResult({
+        urls,
+        data: Object.fromEntries(responses.filter((item) => item.status === 'fulfilled').map((item) => item.value)),
+        error: responses.some((item) => item.status === 'rejected'),
       });
-    }
-  }
-  return out;
+    }, delay);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [urls, delay]);
+
+  const settled = result?.urls === urls;
+  return { data: settled ? result.data : {}, loading: urls.length > 0 && !settled, error: settled && result.error };
+}
+
+function ComparisonLoading({ t }) {
+  return <div className="skeleton skeleton--chart" role="status" aria-label={t('common.loading')} />;
 }
 
 export default function ComparePage({
-  t,
-  language,
-  compareIds,
-  nameById,
-  year,
-  onYearChange,
-  minYear = MIN_YEAR,
-  maxYear = MAX_YEAR,
+  t, language, compareIds, nameById, year, onYearChange,
+  minYear = MIN_YEAR, maxYear = MAX_YEAR,
   maxHistoricalYear = LAST_HISTORICAL_POPULATION_YEAR,
-  model,
-  indicators = [],
-  indicator = POPULATION,
-  onAdd,
-  onRemove,
-  onClear,
-  onOpenTerritory,
-  onBack,
+  model, modelMetrics = [], indicators = [], indicator = POPULATION,
+  onAdd, onRemove, onClear, onOpenTerritory, onBack,
 }) {
-  const [isRelative, setIsRelative] = useState(true);
-  const [seriesById, setSeriesById] = useState({});
-  const [indicatorSeriesById, setIndicatorSeriesById] = useState({});
-  const [urbanSeriesById, setUrbanSeriesById] = useState({});
-  const [demoById, setDemoById] = useState({});
-  const [loading, setLoading] = useState(false);
-
-  const derivedMode = isDerivedMetric(indicator);
-  const indicatorMeta = !derivedMode ? indicators.find((item) => item.code === indicator) : null;
-  const signed = isSigned(indicator);
-
-  const summaryUrl = compareIds.length >= 2
+  const [tab, setTab] = useState('overview');
+  const [isRelative, setIsRelative] = useState(false);
+  const tabsId = useId();
+  const population = indicator === POPULATION;
+  const derived = isDerivedMetric(indicator);
+  const section = population ? tab : 'overview';
+  const ready = compareIds.length >= 2;
+  const overview = ready && section === 'overview';
+  const summary = useYearlyFetchJson(overview && derived
     ? `${apiUrl}/map/summary/?year=${year}&model=${model}&level=district`
-    : null;
-  const summary = useFetchJson(summaryUrl);
-  const extValues = useIndicatorValues(
-    !derivedMode && compareIds.length >= 2 ? indicator : null,
-    year,
-    model
-  );
-
-  const metricTitle = derivedMode
+    : null);
+  const ext = useIndicatorValues(overview && !derived ? indicator : null, year, model);
+  const metricTitle = derived
     ? derivedMetricLabel(indicator, t)
-    : indicatorName(indicatorMeta, language);
-  const metricUnit = derivedMode
-    ? derivedMetricUnit(indicator, language)
-    : localizeUnit(extValues.unit, language);
+    : indicatorName(indicators.find((item) => item.code === indicator), language) || indicator;
+  const metricUnit = derived ? derivedMetricUnit(indicator, language) : localizeUnit(ext.unit, language);
+  const signed = isSigned(indicator);
+  const supportsIndex = section === 'overview' && !signed && metricUnit !== '%' && indicator !== 'dependency_ratio';
 
-  // Whether the chart plots the selected indicator directly vs population fallback
-  const chartMode = !derivedMode
-    ? 'indicator'
-    : indicator === 'urban_share'
-      ? 'urban_share'
-      : indicator === 'growth_pct'
-        ? 'growth_pct'
-        : 'population';
-
-  const supportsIndexMode =
-    chartMode === 'population'
-    || (chartMode === 'indicator' && !signed && metricUnit !== '%');
-  const effectiveRelative = supportsIndexMode && isRelative;
-
-  const idsKey = compareIds.join(',');
-
-  // Fetch population timeseries & demographics for compared districts
-  useEffect(() => {
-    if (compareIds.length === 0) {
-      setSeriesById({});
-      setDemoById({});
-      setLoading(false);
-      return undefined;
+  const chartUrls = useMemo(() => {
+    if (!ready || section === 'age') return [];
+    return compareIds.map((id) => {
+      if (section === 'urban') return [id, `${apiUrl}/population/urban_rural_timeseries/?territory_id=${id}`];
+      if (population) return [id, `${apiUrl}/population/timeseries/?territory_id=${id}&gender=Total`];
+      if (derived) return [id, `${apiUrl}/population/derived_series/?territory_id=${id}&indicator=${indicator}`];
+      return [id, `${apiUrl}/indicators/${indicator}/series/?territory_id=${id}&model=all`];
+    });
+  }, [ready, section, compareIds, population, derived, indicator]);
+  const demographicsUrls = useMemo(() => ready && section !== 'overview' ? compareIds.map((id) => [
+    id, `${apiUrl}/population/demographics/?territory_id=${id}&year=${year}&area_type=By%20all%20types`,
+  ]) : [], [ready, section, compareIds, year]);
+  const chart = useComparisonData(chartUrls);
+  const demographics = useComparisonData(demographicsUrls, 150);
+  const summaryById = new Map((summary.data || []).map((row) => [row.id, row]));
+  const series = compareIds.flatMap((id, index) => {
+    const rows = chart.data[id] || [];
+    const key = String(id);
+    const label = nameById.get(id) || key;
+    const color = COMPARE_COLORS[index % COMPARE_COLORS.length];
+    if (section === 'urban') {
+      return ['urban', 'rural'].map((area) => ({
+        key: `${id}-${area}`, label: `${label} · ${t(`panel.${area}`)}`, color,
+        dashed: area === 'rural',
+        points: rows.filter((row) => row[area] != null).map((row) => ({ year: row.year, people: row[area] })),
+      }));
     }
-    const controller = new AbortController();
-    setLoading(true);
-
-    Promise.all(
-      compareIds.map(async (id) => {
-        const [tsRes, demoRes] = await Promise.all([
-          fetch(`${apiUrl}/population/timeseries/?territory_id=${id}&gender=Total`, {
-            signal: controller.signal,
-          }),
-          fetch(
-            `${apiUrl}/population/demographics/?territory_id=${id}&year=${year}&area_type=${encodeURIComponent('By all types')}`,
-            { signal: controller.signal }
-          ),
-        ]);
-        const tsJson = tsRes.ok ? await tsRes.json() : [];
-        const demoJson = demoRes.ok ? await demoRes.json() : null;
-        return [id, tsJson, demoJson];
-      })
-    )
-      .then((results) => {
-        const nextSeries = {};
-        const nextDemo = {};
-        results.forEach(([id, tsJson, demoJson]) => {
-          nextSeries[id] = tsJson;
-          nextDemo[id] = demoJson;
-        });
-        setSeriesById(nextSeries);
-        setDemoById(nextDemo);
-        setLoading(false);
-      })
-      .catch((err) => {
-        if (err.name !== 'AbortError') setLoading(false);
-      });
-
-    return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idsKey, year]);
-
-  // Fetch external indicator series or urban/rural series when selected
-  useEffect(() => {
-    if (compareIds.length === 0) {
-      setIndicatorSeriesById({});
-      setUrbanSeriesById({});
-      return undefined;
-    }
-    if (chartMode !== 'indicator' && chartMode !== 'urban_share') {
-      return undefined;
-    }
-
-    const controller = new AbortController();
-
-    if (chartMode === 'urban_share') {
-      Promise.all(
-        compareIds.map(async (id) => {
-          const res = await fetch(
-            `${apiUrl}/population/urban_rural_timeseries/?territory_id=${id}`,
-            { signal: controller.signal }
-          );
-          const rows = res.ok ? await res.json() : [];
-          return [id, rows];
-        })
-      )
-        .then((results) => {
-          const next = {};
-          results.forEach(([id, rows]) => { next[id] = rows; });
-          setUrbanSeriesById(next);
-        })
-        .catch(() => {});
-    } else {
-      Promise.all(
-        compareIds.map(async (id) => {
-          const base = `${apiUrl}/indicators/${indicator}/series/?territory_id=${id}`;
-          const [histRes, fcRes] = await Promise.all([
-            fetch(`${base}&model=historical`, { signal: controller.signal }),
-            fetch(`${base}&model=${model}`, { signal: controller.signal }),
-          ]);
-          const hist = histRes.ok ? await histRes.json() : [];
-          const fc = fcRes.ok ? await fcRes.json() : [];
-          const byYear = new Map();
-          hist.forEach((p) => {
-            if (p.value !== null && p.value !== undefined) {
-              byYear.set(p.year, { year: p.year, people: p.value });
-            }
-          });
-          fc.forEach((p) => {
-            if (p.value !== null && p.value !== undefined && !byYear.has(p.year)) {
-              byYear.set(p.year, { year: p.year, people: p.value });
-            }
-          });
-          const merged = Array.from(byYear.values()).sort((a, b) => a.year - b.year);
-          return [id, merged];
-        })
-      )
-        .then((results) => {
-          const next = {};
-          results.forEach(([id, rows]) => { next[id] = rows; });
-          setIndicatorSeriesById(next);
-        })
-        .catch(() => {});
-    }
-
-    return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idsKey, chartMode, indicator, model]);
-
-  const chartSeries = useMemo(() => (
-    compareIds.map((id, idx) => {
-      let points = [];
-      if (chartMode === 'indicator') {
-        points = indicatorSeriesById[id] || [];
-      } else if (chartMode === 'urban_share') {
-        const rows = urbanSeriesById[id] || [];
-        points = rows
-          .filter((r) => (r.urban || 0) + (r.rural || 0) > 0)
-          .map((r) => ({
-            year: r.year,
-            people: Number(((r.urban / (r.urban + r.rural)) * 100).toFixed(1)),
-          }))
-          .sort((a, b) => a.year - b.year);
-      } else {
-        const rows = seriesById[id] || [];
-        const hist = rows
-          .filter((p) => p.model === 'historical')
-          .sort((a, b) => a.year - b.year);
-        const forecast = rows
-          .filter((p) => p.model === model)
-          .sort((a, b) => a.year - b.year);
-        const combined = [...hist, ...forecast];
-        points = chartMode === 'growth_pct' ? computeGrowthSeries(combined) : combined;
+    const byYear = new Map();
+    for (const point of rows) {
+      const people = point.people ?? point.value;
+      if (people == null || (point.model !== 'historical' && point.model !== model)) continue;
+      if (point.model === 'historical' || !byYear.has(point.year)) {
+        byYear.set(point.year, { ...point, people });
       }
-
-      return {
-        key: String(id),
-        label: nameById.get(id) || String(id),
-        color: COMPARE_COLORS[idx % COMPARE_COLORS.length],
-        isPrimary: true,
-        dashed: false,
-        points,
-      };
-    }).filter((s) => s.points.length > 0)
-  ), [compareIds, chartMode, indicatorSeriesById, urbanSeriesById, seriesById, model, nameById]);
-
-  const chartTitle = chartMode === 'population'
-    ? t('panel.populationDynamics')
-    : `${metricTitle}${metricUnit && !metricTitle.includes(metricUnit) ? ` (${metricUnit})` : ''}`;
-
-  const chartValueSuffix = chartMode === 'urban_share' || chartMode === 'growth_pct'
-    ? '%'
-    : chartMode === 'indicator'
-      ? metricUnit
-      : '';
-
-  const summaryById = useMemo(() => {
-    const map = new Map();
-    (summary.data || []).forEach((row) => map.set(row.id, row));
-    return map;
-  }, [summary.data]);
+    }
+    return [{ key, label, color, isPrimary: true, points: [...byYear.values()].sort((a, b) => a.year - b.year) }];
+  }).filter((line) => line.points.length);
 
   const addableDistricts = useMemo(() => {
     const selected = new Set(compareIds);
@@ -270,11 +115,6 @@ export default function ComparePage({
       .filter(([id]) => !selected.has(id))
       .sort((a, b) => a[1].localeCompare(b[1], language === 'english' ? 'en' : 'ru'));
   }, [nameById, compareIds, language]);
-
-  const yearsList = useMemo(
-    () => Array.from({ length: Math.max(1, maxYear - minYear + 1) }, (_, i) => minYear + i),
-    [minYear, maxYear]
-  );
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -286,14 +126,16 @@ export default function ComparePage({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onBack]);
 
-  const formatExtVal = (val) => {
-    if (val === null || val === undefined) return '—';
-    const fn = signed ? formatSigned : formatNumber;
-    return `${fn(val, language)}${metricUnit === '%' ? '%' : ''}`;
-  };
+  const heading = section === 'age' ? t('territory.ageSnapshot')
+    : section === 'urban' ? t('territory.urbanSnapshot')
+      : t('territory.snapshot', { indicator: metricTitle, year });
+  const statsLoading = section === 'overview' ? (derived ? summary.loading : ext.loading) : demographics.loading;
+  const statsError = section === 'overview' ? (derived ? summary.error : ext.error) : demographics.error;
+  const number = (value, decimals = 2) => formatNumber(value, language, decimals);
+  const percent = (value) => value == null ? '—' : `${number(value)}%`;
 
   return (
-    <div className="full-page compare-page">
+    <div className="full-page territory-page compare-page">
       <div className="full-page__container">
         <header className="full-page__header">
           <div className="full-page__header-left">
@@ -303,50 +145,10 @@ export default function ComparePage({
               </svg>
               <span>{t('nav.back')}</span>
             </button>
-            <div className="full-page__titles">
-              <h2 className="full-page__title">{t('compare.title')}</h2>
-              <div className="full-page__meta">
-                <span>{metricTitle}</span>
-                <span>·</span>
-                <span>{t('common.year')}: <strong>{year}</strong></span>
-                <span>·</span>
-                <span>{t(`model.${model}`)}</span>
-              </div>
-            </div>
+            <h2 className="full-page__title">{t('compare.title')}</h2>
           </div>
-
           <div className="full-page__header-right">
-            <div className="year-stepper" aria-label={t('slider.label')}>
-              <button
-                type="button"
-                className="year-stepper__btn"
-                disabled={year <= minYear}
-                onClick={() => onYearChange(Math.max(minYear, year - 1))}
-                aria-label={t('slider.prev')}
-              >
-                ‹
-              </button>
-              <select
-                className="year-stepper__select"
-                value={year}
-                aria-label={t('common.year')}
-                onChange={(e) => onYearChange(Number(e.target.value))}
-              >
-                {yearsList.map((yr) => (
-                  <option key={yr} value={yr}>{yr}</option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className="year-stepper__btn"
-                disabled={year >= maxYear}
-                onClick={() => onYearChange(Math.min(maxYear, year + 1))}
-                aria-label={t('slider.next')}
-              >
-                ›
-              </button>
-            </div>
-
+            <PageYearControl t={t} year={year} minYear={minYear} maxYear={maxYear} onChange={onYearChange} />
             {compareIds.length > 0 && onClear && (
               <button type="button" className="compare-btn compare-btn--ghost" onClick={onClear}>
                 {t('compare.clear')}
@@ -355,7 +157,7 @@ export default function ComparePage({
           </div>
         </header>
 
-        <section className="full-page__card">
+        <section className="territory-page__content">
           <div className="compare-page__toolbar">
             <div className="compare-bar__chips">
               {compareIds.map((id, idx) => (
@@ -378,212 +180,158 @@ export default function ComparePage({
             </div>
 
             {compareIds.length < MAX_COMPARE && onAdd && (
-              <select
-                className="compare-page__picker"
-                value=""
-                aria-label={t('compare.addDistrict')}
-                onChange={(e) => {
-                  const id = Number(e.target.value);
-                  if (id) onAdd(id);
-                }}
-              >
-                <option value="">+ {t('compare.addDistrict')}</option>
-                {addableDistricts.map(([id, label]) => (
-                  <option key={id} value={id}>{label}</option>
-                ))}
-              </select>
+              <Select className="compare-page__picker" menuAlign="right"
+                label={t('compare.addDistrict')} placeholder={t('compare.addDistrict')}
+                options={addableDistricts.map(([value, label]) => ({ value, label }))}
+                disabled={!addableDistricts.length} onChange={onAdd} />
             )}
           </div>
 
-          {compareIds.length < 2 ? (
+          {!ready ? (
             <div className="compare-page__empty">
               <h3>{t('compare.emptyTitle')}</h3>
               <p>{t('compare.emptyHint')}</p>
             </div>
           ) : (
-            <div className="compare-page__body">
-              <section className="compare-section">
-                <div className="compare-section__head">
-                  <h3>{chartTitle}</h3>
-                  {supportsIndexMode && (
-                    <div className="area-pills">
-                      <button
-                        type="button"
-                        className={`area-pill${isRelative ? ' is-active' : ''}`}
-                        onClick={() => setIsRelative(true)}
-                      >
-                        {t('compare.modeIndex')}
-                      </button>
-                      <button
-                        type="button"
-                        className={`area-pill${!isRelative ? ' is-active' : ''}`}
-                        onClick={() => setIsRelative(false)}
-                      >
-                        {t('compare.modeAbsolute')}
-                      </button>
-                    </div>
-                  )}
+            <>
+              {population && (
+                <div className="panel-tabs" role="tablist" aria-label={t('compare.title')}>
+                  {[
+                    ['overview', 'panel.tabOverview'],
+                    ['age', 'panel.tabAge'],
+                    ['urban', 'panel.tabUrban'],
+                  ].map(([value, label]) => (
+                    <button key={value} type="button" role="tab" id={`${tabsId}-${value}`}
+                      aria-selected={section === value} aria-controls={tabsId}
+                      className={`panel-tabs__btn${section === value ? ' is-active' : ''}`}
+                      onClick={() => setTab(value)}>
+                      {t(label)}
+                    </button>
+                  ))}
                 </div>
-                {loading && chartSeries.length === 0 ? (
-                  <div className="skeleton skeleton--chart" />
-                ) : (
-                  <TimeSeriesChart
-                    seriesList={chartSeries}
-                    selectedYear={year}
-                    maxHistoricalYear={maxHistoricalYear}
-                    isRelative={effectiveRelative}
-                    valueSuffix={chartValueSuffix}
-                    width={960}
-                    height={280}
-                    t={t}
-                  />
-                )}
-              </section>
-
-              <section className="compare-section">
-                <h3>{t('compare.metrics', { year })}</h3>
-                <div className="compare-table-wrap">
-                  <table className="compare-table">
-                    <thead>
-                      <tr>
-                        <th scope="col" className="compare-table__col-name">{t('table.name')}</th>
-                        {!derivedMode && (
-                          <th
-                            scope="col"
-                            className="compare-table__col-active"
-                            title={`${metricTitle}${metricUnit ? `, ${metricUnit}` : ''}`}
-                          >
-                            {metricTitle}
-                          </th>
-                        )}
-                        <th scope="col" className={indicator === POPULATION ? 'compare-table__col-active' : undefined}>
-                          {t('table.population')}
-                        </th>
-                        <th
-                          scope="col"
-                          className={indicator === 'growth_pct' ? 'compare-table__col-active' : undefined}
-                          title={t('indicator.growth_pct')}
-                        >
-                          {t('compare.growthPct')}
-                        </th>
-                        <th
-                          scope="col"
-                          className={indicator === 'urban_share' ? 'compare-table__col-active' : undefined}
-                          title={t('indicator.urban_share')}
-                        >
-                          {t('table.urbanShare')}
-                        </th>
-                        <th
-                          scope="col"
-                          className={indicator === 'over_working_share' ? 'compare-table__col-active' : undefined}
-                          title={t('indicator.over_working_share')}
-                        >
-                          {t('table.overWorkingShare')}
-                        </th>
-                        <th
-                          scope="col"
-                          className={indicator === 'dependency_ratio' ? 'compare-table__col-active' : undefined}
-                          title={t('indicator.dependency_ratio')}
-                        >
-                          {t('table.dependencyRatio')}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {compareIds.map((id, idx) => {
-                        const row = summaryById.get(id);
-                        return (
-                          <tr key={id}>
-                            <td className="compare-table__name" data-label={t('table.name')}>
+              )}
+              <div id={tabsId} className="territory-page__body"
+                role={population ? 'tabpanel' : undefined}
+                aria-labelledby={population ? `${tabsId}-${section}` : undefined}>
+                <div className="territory-detail-columns">
+                  <section className="demographics-col territory-snapshot">
+                    <h3 className="territory-section__title">{heading}</h3>
+                    {statsLoading ? <ComparisonLoading t={t} /> : (
+                      <div className="compare-region-grid">
+                        {compareIds.map((id, index) => {
+                          const demo = demographics.data[id];
+                          const row = summaryById.get(id);
+                          const groups = demo?.working_groups;
+                          const split = demo?.urban_rural;
+                          const value = derived ? row?.[population ? 'people' : indicator] : ext.values?.[id];
+                          const formatted = signed ? formatSigned(value, language, 2) : number(value, population ? 0 : 2);
+                          let facts = [];
+                          if (section === 'overview' && population && value != null) {
+                            facts = [['panel.male', number(row.males, 0)], ['panel.female', number(row.females, 0)]];
+                          } else if (section === 'age' && groups) {
+                            facts = [
+                              ['panel.underWorking', percent(groups.under_working_pct)],
+                              ['panel.workingAge', percent(groups.working_age_pct)],
+                              ['panel.overWorking', percent(groups.over_working_pct)],
+                              ['panel.dependencyRatio', number(groups.dependency_ratio)],
+                            ];
+                          } else if (section === 'urban' && split) {
+                            facts = [
+                              ['panel.urban', `${number(split.urban, 0)} (${percent(split.urban_share)})`],
+                              ['panel.rural', `${number(split.rural, 0)} (${percent(split.rural_share)})`],
+                            ];
+                          }
+                          const name = nameById.get(id) || id;
+                          return (
+                            <section className="compare-stat" key={id}>
                               <div className="compare-table__name-inner">
-                                <span
-                                  className="compare-chip__dot"
-                                  style={{ backgroundColor: COMPARE_COLORS[idx % COMPARE_COLORS.length] }}
-                                />
+                                <span className="compare-chip__dot" style={{ backgroundColor: COMPARE_COLORS[index] }} />
                                 {onOpenTerritory ? (
-                                  <button
-                                    type="button"
-                                    className="compare-table__link"
-                                    onClick={() => onOpenTerritory(id)}
-                                  >
-                                    {nameById.get(id) || id}
+                                  <button type="button" className="compare-table__link" onClick={() => onOpenTerritory(id, section)}>
+                                    {name}
                                   </button>
-                                ) : (
-                                  <span>{nameById.get(id) || id}</span>
-                                )}
+                                ) : <strong>{name}</strong>}
                               </div>
-                            </td>
-                            {!derivedMode && (
-                              <td className="compare-table__col-active" data-label={metricTitle}>
-                                {formatExtVal(extValues.values?.[id])}
-                              </td>
-                            )}
-                            <td
-                              className={indicator === POPULATION ? 'compare-table__col-active' : undefined}
-                              data-label={t('table.population')}
-                            >
-                              {row?.people != null ? formatNumber(row.people, language, 0) : '—'}
-                            </td>
-                            <td
-                              className={indicator === 'growth_pct' ? 'compare-table__col-active' : undefined}
-                              data-label={t('compare.growthPct')}
-                            >
-                              {row?.growth_pct != null ? `${formatSigned(row.growth_pct, language, 2)}%` : '—'}
-                            </td>
-                            <td
-                              className={indicator === 'urban_share' ? 'compare-table__col-active' : undefined}
-                              data-label={t('table.urbanShare')}
-                            >
-                              {row?.urban_share != null ? `${row.urban_share}%` : '—'}
-                            </td>
-                            <td
-                              className={indicator === 'over_working_share' ? 'compare-table__col-active' : undefined}
-                              data-label={t('table.overWorkingShare')}
-                            >
-                              {row?.over_working_share != null ? `${row.over_working_share}%` : '—'}
-                            </td>
-                            <td
-                              className={indicator === 'dependency_ratio' ? 'compare-table__col-active' : undefined}
-                              data-label={t('table.dependencyRatio')}
-                            >
-                              {row?.dependency_ratio != null ? row.dependency_ratio : '—'}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-
-              <section className="compare-section">
-                <h3>{t('compare.pyramids')}</h3>
-                <div className="compare-pyramids-grid">
-                  {compareIds.map((id, idx) => {
-                    const demo = demoById[id];
-                    return (
-                      <div key={id} className="compare-pyramid-card">
-                        <div className="compare-pyramid-card__head">
-                          <span
-                            className="compare-chip__dot"
-                            style={{ backgroundColor: COMPARE_COLORS[idx % COMPARE_COLORS.length] }}
-                          />
-                          <strong>{nameById.get(id) || id}</strong>
-                          {demo?.effective_year && (
-                            <span className="compare-pyramid-card__yr">{demo.effective_year}</span>
-                          )}
-                        </div>
-                        {demo?.age_pyramid?.length > 0 ? (
-                          <AgePyramidChart cohorts={demo.age_pyramid} t={t} />
-                        ) : (
-                          <div className="empty-note">{loading ? t('common.loading') : t('panel.noBreakdown')}</div>
-                        )}
+                              {demo?.effective_year != null && demo.effective_year !== year && (
+                                <p className="territory-section__scope">{t('common.year')}: {demo.effective_year}</p>
+                              )}
+                              {section === 'overview' && (
+                                value == null && statsError
+                                  ? <p className="empty-note">{t('common.error')}</p>
+                                  : <div className="indicator-card__value">
+                                    {formatted}{value != null && metricUnit === '%' ? '%' : ''}
+                                    {value != null && metricUnit && metricUnit !== '%' && !population && (
+                                      <span className="indicator-card__unit">{metricUnit}</span>
+                                    )}
+                                  </div>
+                              )}
+                              {facts.length > 0 && (
+                                <dl className="indicator-card__facts">
+                                  {facts.map(([label, fact]) => (
+                                    <div key={label}><dt>{t(label)}</dt><dd>{fact}</dd></div>
+                                  ))}
+                                </dl>
+                              )}
+                              {section !== 'overview' && facts.length === 0 && (
+                                <p className="empty-note">{t(statsError && !demo ? 'common.error' : 'panel.noBreakdown')}</p>
+                              )}
+                            </section>
+                          );
+                        })}
                       </div>
-                    );
-                  })}
+                    )}
+                    {population && section === 'overview' && (
+                      <ModelAccuracy t={t} language={language} metrics={modelMetrics} model={model} />
+                    )}
+                  </section>
+
+                  <section className="demographics-col">
+                    {section === 'age' ? (
+                      <>
+                        <h3 className="territory-section__title">{t('panel.agePyramid')}</h3>
+                        {demographics.loading ? <ComparisonLoading t={t} /> : (
+                          <div className="compare-pyramids-grid compare-region-grid">
+                            {compareIds.map((id) => {
+                              const cohorts = demographics.data[id]?.age_pyramid;
+                              return (
+                                <section key={id} className="demographics-col">
+                                  <h4 className="territory-section__title">{nameById.get(id) || id}</h4>
+                                  {cohorts?.length ? <AgePyramidChart cohorts={cohorts} t={t} /> : (
+                                    <div className="empty-note">{t(demographics.error && !demographics.data[id] ? 'common.error' : 'panel.noBreakdown')}</div>
+                                  )}
+                                </section>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        {supportsIndex && (
+                          <div className="area-pills">
+                            {[false, true].map((relative) => (
+                              <button key={String(relative)} type="button" aria-pressed={isRelative === relative}
+                                className={`area-pill${isRelative === relative ? ' is-active' : ''}`}
+                                onClick={() => setIsRelative(relative)}>
+                                {t(relative ? 'compare.modeIndex' : 'compare.modeAbsolute')}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {chart.loading ? <ComparisonLoading t={t} /> : series.length ? (
+                          <TimeSeriesChart seriesList={series} selectedYear={year}
+                            maxHistoricalYear={section === 'urban' ? Infinity : maxHistoricalYear} chartLabel={section === 'urban' ? heading : metricTitle}
+                            isRelative={supportsIndex && isRelative} valueSuffix={section === 'overview' ? metricUnit : ''}
+                            hideSelectedYearLabel width={960} height={390} t={t} />
+                        ) : (
+                          <div className="empty-note">{t(chart.error ? 'common.error' : 'panel.trendEmpty')}</div>
+                        )}
+                      </>
+                    )}
+                  </section>
                 </div>
-              </section>
-            </div>
+              </div>
+            </>
           )}
         </section>
       </div>

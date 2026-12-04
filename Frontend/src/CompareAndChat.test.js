@@ -94,7 +94,8 @@ describe('CompareBar & territory links', () => {
     );
     expect(screen.getByText(/Выберите от 2 до 4 районов/)).toBeInTheDocument();
     const select = screen.getByRole('combobox', { name: /Добавить район/ });
-    fireEvent.change(select, { target: { value: '919205' } });
+    fireEvent.click(select);
+    fireEvent.click(screen.getByRole('option', { name: 'Глусский район' }));
     expect(onAdd).toHaveBeenCalledWith(919205);
 
     fireEvent.keyDown(window, { key: 'Escape' });

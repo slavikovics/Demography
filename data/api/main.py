@@ -2,7 +2,7 @@ import csv
 import io
 import logging
 import os
-from typing import Dict, List, Optional
+from typing import Dict, List, Literal, Optional
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -353,6 +353,13 @@ def create_app(
         except Exception as exc:
             logger.exception("Failed to fetch territories")
             raise HTTPException(status_code=500, detail="Internal server error") from exc
+
+    @application.get("/population/derived_series/")
+    def get_derived_series(
+        territory_id: int,
+        indicator: Literal["growth_pct", "urban_share", "over_working_share", "dependency_ratio"],
+    ):
+        return db.population_repo.get_derived_series(territory_id, indicator)
 
     @application.get("/map/summary/", response_model=List[TableRecord])
     async def get_map_summary(

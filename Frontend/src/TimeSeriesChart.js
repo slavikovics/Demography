@@ -111,6 +111,11 @@ const StaticTimeSeriesLayer = memo(function StaticTimeSeriesLayer({
         />
       ))}
 
+      {seriesGeometry.flatMap((series) => series.isolatedPoints.map((point) => (
+        <circle key={`${series.key}-${point.year}`} cx={point.cx} cy={point.cy}
+          r="2.5" fill={series.color} />
+      )))}
+
       {xTicks.map((tick) => (
         <text
           key={tick.yr}
@@ -151,6 +156,8 @@ function TimeSeriesChart({
   maxHistoricalYear = 2025,
   isRelative = false,
   valueSuffix = '',
+  chartLabel,
+  hideSelectedYearLabel = false,
   width = 420,
   height = 200,
   t,
@@ -225,7 +232,7 @@ function TimeSeriesChart({
           const cx = xScale(p.year);
           const cy = yScale(p.value);
           pointByYear.set(p.year, { ...p, cx, cy });
-          return `${idx === 0 ? 'M' : 'L'}${cx.toFixed(1)},${cy.toFixed(1)}`;
+          return `${idx === 0 || p.year - s.points[idx - 1].year > 1 ? 'M' : 'L'}${cx.toFixed(1)},${cy.toFixed(1)}`;
         })
         .join(' ');
 
@@ -251,6 +258,8 @@ function TimeSeriesChart({
         linePath,
         bandPath,
         pointByYear,
+        isolatedPoints: [...pointByYear.values()].filter((point) =>
+          !pointByYear.has(point.year - 1) && !pointByYear.has(point.year + 1)),
       };
     });
 
@@ -295,7 +304,7 @@ function TimeSeriesChart({
         viewBox={`0 0 ${width} ${height}`}
         className="timeseries-svg"
         role="img"
-        aria-label={t('panel.populationDynamics')}
+        aria-label={chartLabel ?? t('panel.populationDynamics')}
         onMouseLeave={() => setHoveredYear(null)}
       >
         <StaticTimeSeriesLayer
@@ -346,7 +355,9 @@ function TimeSeriesChart({
       </svg>
 
       <div className="chart-legend">
-        <span className="chart-active-year">{activeYear}:</span>
+        {(!hideSelectedYearLabel || hoveredYear != null) && (
+          <span className="chart-active-year">{activeYear}:</span>
+        )}
         {geometry.seriesGeometry.map((s) => {
           const pt = s.pointByYear.get(activeYear);
           const valText = formatLegendVal(pt, isRelative, valueSuffix);

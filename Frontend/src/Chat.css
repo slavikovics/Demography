@@ -9,20 +9,11 @@
   overflow: hidden;
 }
 
-.chat-bar {
+.chat-actions {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 24px;
-  background: var(--card-bg);
-  border-bottom: 1px solid var(--border);
+  justify-content: flex-end;
+  padding: 10px 24px;
 }
-
-.chat-bar__heading { min-width: 0; }
-.chat-bar__title { font-size: 1.05rem; font-weight: 700; color: var(--navy-900); }
-.chat-bar__subtitle { margin-top: 2px; font-size: 0.76rem; color: var(--text-muted); }
-.chat-bar__actions { flex: 0 0 auto; }
 
 .confirm {
   display: inline-flex;
@@ -584,8 +575,7 @@
 /* ====================== адаптивность ====================== */
 
 @media (max-width: 720px) {
-  .chat-bar { padding: 10px 14px; }
-  .chat-bar__subtitle { display: none; }
+  .chat-actions { padding: 10px 14px; }
   .confirm { flex-wrap: wrap; padding: 6px 8px 6px 12px; }
   .chat-column { gap: 16px; padding: 16px 12px 20px; }
   .chat-empty { padding-top: 2vh; }

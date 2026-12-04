@@ -1,13 +1,14 @@
 .compare-bar {
-  position: fixed;
+  position: absolute;
   left: 50%;
-  bottom: 74px;
+  bottom: calc(100% + 10px);
   transform: translateX(-50%);
   z-index: 1200;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  width: max-content;
   max-width: min(920px, calc(100vw - 24px));
   background: var(--header-gradient);
   color: #fff;
@@ -349,7 +350,6 @@
   .compare-bar {
     flex-direction: column;
     align-items: stretch;
-    bottom: 68px;
   }
 }
 
