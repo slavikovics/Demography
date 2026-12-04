@@ -5,6 +5,7 @@ from typing import Dict, List, Optional, Tuple
 from forecasts.structural_forecast import (
     estimate_historical_working_groups,
     get_structural_forecasts,
+    working_groups_from_cohort_arrays,
 )
 from repositories.territory_repository import (
     COUNTRY_ID,
@@ -626,6 +627,17 @@ class PopulationRepository:
             u_val = int(under_w or 0)
             w_val = int(work_w or 0)
             o_val = int(over_w or 0)
+        elif len(pyramid) == len(FIVE_YEAR_COHORTS):
+            u_f, w_f, o_f = working_groups_from_cohort_arrays(
+                [c["males"] for c in pyramid],
+                [c["females"] for c in pyramid],
+                effective_year,
+            )
+            u_val, w_val, o_val = int(round(u_f)), int(round(w_f)), int(round(o_f))
+        else:
+            u_val = w_val = o_val = None
+
+        if u_val is not None:
             denom = u_val + w_val + o_val
             working_groups = {
                 "under_working": u_val,

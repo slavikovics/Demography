@@ -389,8 +389,8 @@ export default function TerritoryDemographicsBody({
         )}
 
         {panelTab === 'age' && (
-          <div className={`demographics-panel${isFull ? ' demographics-panel--grid' : ''}`}>
-            <div className="demographics-col">
+          <div className={`demographics-panel${isFull ? ' demographics-panel--stack' : ''}`}>
+            <div className={isFull ? 'demographics-card demographics-summary-bar' : 'demographics-col'}>
               {demoData && demoData.effective_year !== year && (
                 <div className="breakdown-note">
                   {t('panel.breakdownYearNote')}: <strong>{demoData.effective_year}</strong>
@@ -453,8 +453,8 @@ export default function TerritoryDemographicsBody({
         )}
 
         {panelTab === 'urban' && (
-          <div className={`demographics-panel${isFull ? ' demographics-panel--grid' : ''}`}>
-            <div className="demographics-col">
+          <div className={`demographics-panel${isFull ? ' demographics-panel--stack' : ''}`}>
+            <div className={isFull ? 'demographics-card demographics-summary-bar' : 'demographics-col'}>
               {demoData && demoData.effective_year !== year && (
                 <div className="breakdown-note">
                   {t('panel.breakdownYearNote')}: <strong>{demoData.effective_year}</strong>
