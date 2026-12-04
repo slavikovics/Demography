@@ -1,12 +1,12 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import TimeSeriesChart from './TimeSeriesChart';
 import { createT } from './i18n';
 
 describe('TimeSeriesChart', () => {
   const t = createT('english');
 
-  test('renders SVG chart and active year legend', () => {
+  test('renders SVG chart, active year legend, and updates readout on hover', () => {
     const seriesList = [
       {
         key: 'historical',
@@ -31,7 +31,7 @@ describe('TimeSeriesChart', () => {
       },
     ];
 
-    render(
+    const { container } = render(
       <TimeSeriesChart
         seriesList={seriesList}
         selectedYear={2024}
@@ -40,7 +40,16 @@ describe('TimeSeriesChart', () => {
       />
     );
 
-    expect(screen.getByRole('img')).toBeInTheDocument();
+    const svg = screen.getByRole('img');
+    expect(svg).toBeInTheDocument();
+    expect(screen.getByText('2024:')).toBeInTheDocument();
+
+    const hoverTargets = container.querySelectorAll('rect[fill="transparent"]');
+    expect(hoverTargets.length).toBe(4);
+    fireEvent.mouseEnter(hoverTargets[0]);
+    expect(screen.getByText('2022:')).toBeInTheDocument();
+
+    fireEvent.mouseLeave(svg);
     expect(screen.getByText('2024:')).toBeInTheDocument();
   });
 

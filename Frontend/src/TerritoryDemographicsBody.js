@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import AgePyramidChart from './AgePyramidChart';
 import { apiUrl, LAST_HISTORICAL_POPULATION_YEAR, MODELS } from './config';
 import { useFetchJson } from './hooks';
@@ -45,6 +45,105 @@ function formatFactorPct(factor) {
   return pct > 0 ? `+${pct}%` : `${pct}%`;
 }
 
+function isSameScenario(a, b) {
+  return (
+    Math.abs(a.fertility - b.fertility) < 0.001
+    && Math.abs(a.mortality - b.mortality) < 0.001
+    && Math.abs(a.migration - b.migration) < 0.001
+  );
+}
+
+/**
+ * Isolated scenario slider controls so continuous dragging never re-renders
+ * TerritoryDemographicsBody, TimeSeriesChart, or AgePyramidChart before debounce commits.
+ */
+const ScenarioControls = memo(function ScenarioControls({ t, isFull, initialScenario, onCommit }) {
+  const [scenario, setScenario] = useState(initialScenario);
+
+  useEffect(() => {
+    const timer = setTimeout(() => onCommit(scenario), 160);
+    return () => clearTimeout(timer);
+  }, [scenario, onCommit]);
+
+  const applyPreset = (next) => {
+    setScenario(next);
+    onCommit(next);
+  };
+
+  return (
+    <div className={isFull ? 'demographics-card scenario-controls-card' : 'scenario-controls-card'}>
+      <div className="scenario-presets-row">
+        <div className="area-pills">
+          {SCENARIO_PRESETS.map((preset) => (
+            <button
+              key={preset.key}
+              type="button"
+              className={`area-pill${isSameScenario(scenario, preset) ? ' is-active' : ''}`}
+              onClick={() => applyPreset({
+                fertility: preset.fertility,
+                mortality: preset.mortality,
+                migration: preset.migration,
+              })}
+            >
+              {t(`scenario.${preset.key}`)}
+            </button>
+          ))}
+        </div>
+        {!isSameScenario(scenario, DEFAULT_SCENARIO) && (
+          <button
+            type="button"
+            className="link-button scenario-reset-btn"
+            onClick={() => applyPreset(DEFAULT_SCENARIO)}
+          >
+            {t('scenario.reset')}
+          </button>
+        )}
+      </div>
+
+      <div className="scenario-sliders">
+        <RangeSlider
+          label={t('scenario.fertility')}
+          value={scenario.fertility}
+          valueText={formatFactorPct(scenario.fertility)}
+          min={0.7}
+          max={1.4}
+          step={0.05}
+          baseline={1.0}
+          ticks={FERTILITY_TICKS}
+          size={isFull ? 'full' : 'compact'}
+          onChange={(val) => setScenario((prev) => ({ ...prev, fertility: val }))}
+        />
+
+        <RangeSlider
+          label={t('scenario.mortality')}
+          value={scenario.mortality}
+          valueText={formatFactorPct(scenario.mortality)}
+          min={0.7}
+          max={1.3}
+          step={0.05}
+          baseline={1.0}
+          ticks={MORTALITY_TICKS}
+          size={isFull ? 'full' : 'compact'}
+          onChange={(val) => setScenario((prev) => ({ ...prev, mortality: val }))}
+        />
+
+        <RangeSlider
+          label={t('scenario.migration')}
+          value={scenario.migration}
+          valueText={`×${scenario.migration.toFixed(1)}`}
+          min={0}
+          max={2}
+          step={0.1}
+          baseline={1.0}
+          ticks={MIGRATION_TICKS}
+          size={isFull ? 'full' : 'compact'}
+          onChange={(val) => setScenario((prev) => ({ ...prev, migration: val }))}
+        />
+      </div>
+    </div>
+  );
+});
+
 export default function TerritoryDemographicsBody({
   t,
   language,
@@ -70,18 +169,12 @@ export default function TerritoryDemographicsBody({
   const isFull = layout === 'full';
   const [areaType, setAreaType] = useState('By all types');
   const [compareModels, setCompareModels] = useState(false);
-  const [scenario, setScenario] = useState(DEFAULT_SCENARIO);
   const [debouncedScenario, setDebouncedScenario] = useState(DEFAULT_SCENARIO);
   const [pyramidYear, setPyramidYear] = useState(null);
 
   useEffect(() => {
     setAreaType('By all types');
   }, [territoryId]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedScenario(scenario), 160);
-    return () => clearTimeout(timer);
-  }, [scenario]);
 
   const popTsUrl = territoryId && (panelTab === 'overview' || panelTab === 'scenario')
     ? `${apiUrl}/population/timeseries/?territory_id=${territoryId}&gender=Total`
@@ -237,11 +330,6 @@ export default function TerritoryDemographicsBody({
     const deltaPct = base.people > 0 ? ((end.people - base.people) / base.people) * 100 : 0;
     return { ...end, deltaPct };
   }, [cohortData]);
-
-  const isPresetActive = (preset) =>
-    Math.abs(scenario.fertility - preset.fertility) < 0.001
-    && Math.abs(scenario.mortality - preset.mortality) < 0.001
-    && Math.abs(scenario.migration - preset.migration) < 0.001;
 
   const { sortedMetrics, bestMetricModel, activeMetric } = useMemo(() => {
     const valid = modelMetrics.filter((m) => typeof m?.mape === 'number');
@@ -539,76 +627,12 @@ export default function TerritoryDemographicsBody({
         {panelTab === 'scenario' && (
           <div className={`demographics-panel scenario-panel${isFull ? ' demographics-panel--grid' : ''}`}>
             <div className="demographics-col">
-              <div className={isFull ? 'demographics-card scenario-controls-card' : 'scenario-controls-card'}>
-                <div className="scenario-presets-row">
-                  <div className="area-pills">
-                    {SCENARIO_PRESETS.map((preset) => (
-                      <button
-                        key={preset.key}
-                        type="button"
-                        className={`area-pill${isPresetActive(preset) ? ' is-active' : ''}`}
-                        onClick={() => setScenario({
-                          fertility: preset.fertility,
-                          mortality: preset.mortality,
-                          migration: preset.migration,
-                        })}
-                      >
-                        {t(`scenario.${preset.key}`)}
-                      </button>
-                    ))}
-                  </div>
-                  {!isPresetActive(SCENARIO_PRESETS[0]) && (
-                    <button
-                      type="button"
-                      className="link-button scenario-reset-btn"
-                      onClick={() => setScenario(DEFAULT_SCENARIO)}
-                    >
-                      {t('scenario.reset')}
-                    </button>
-                  )}
-                </div>
-
-                <div className="scenario-sliders">
-                  <RangeSlider
-                    label={t('scenario.fertility')}
-                    value={scenario.fertility}
-                    valueText={formatFactorPct(scenario.fertility)}
-                    min={0.7}
-                    max={1.4}
-                    step={0.05}
-                    baseline={1.0}
-                    ticks={FERTILITY_TICKS}
-                    size={isFull ? 'full' : 'compact'}
-                    onChange={(val) => setScenario((prev) => ({ ...prev, fertility: val }))}
-                  />
-
-                  <RangeSlider
-                    label={t('scenario.mortality')}
-                    value={scenario.mortality}
-                    valueText={formatFactorPct(scenario.mortality)}
-                    min={0.7}
-                    max={1.3}
-                    step={0.05}
-                    baseline={1.0}
-                    ticks={MORTALITY_TICKS}
-                    size={isFull ? 'full' : 'compact'}
-                    onChange={(val) => setScenario((prev) => ({ ...prev, mortality: val }))}
-                  />
-
-                  <RangeSlider
-                    label={t('scenario.migration')}
-                    value={scenario.migration}
-                    valueText={`×${scenario.migration.toFixed(1)}`}
-                    min={0}
-                    max={2}
-                    step={0.1}
-                    baseline={1.0}
-                    ticks={MIGRATION_TICKS}
-                    size={isFull ? 'full' : 'compact'}
-                    onChange={(val) => setScenario((prev) => ({ ...prev, migration: val }))}
-                  />
-                </div>
-              </div>
+              <ScenarioControls
+                t={t}
+                isFull={isFull}
+                initialScenario={debouncedScenario}
+                onCommit={setDebouncedScenario}
+              />
 
               {cohortData && projectedEndPoint && (
                 <div className="scenario-kpis">
