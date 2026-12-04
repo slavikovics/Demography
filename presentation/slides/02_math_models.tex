@@ -1,0 +1,378 @@
+% ============================================================================
+% SLIDES 8-17: Math Models (8-13), Cohort/Structural (14), AI & MCP (15-17)
+% ============================================================================
+
+% --- SLIDE 8: Problem Formulation & Common Forecasting Rules ---
+\begin{frame}{Постановка задачи прогнозирования и общие правила}
+\noindent{\fontsize{8.2}{11}\selectfont
+Для каждой из \textbf{130} прогнозируемых территориальных единиц (республика, районы и города) и каждого пола ($g \in \{\text{м}, \text{ж}\}$) задан годовой ряд численности $\{y_t\}_{t=2010}^{2025}$ ($n = 16$). Требуется построить прогноз на \textbf{10 лет} ($2026\text{–}2035$, горизонт $h = 1,\dots,10$).}
+
+\vspace{5pt}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.48\linewidth}
+    \subhead{Единые ограничения для всех моделей}
+    \begin{itemize}
+      \item \textbf{Неотрицательность:} прогноз и нижняя граница интервала ограничиваются снизу нулём ($\max(0,\,\cdot)$), чтобы исключить нереалистичные отрицательные значения в малых районах.
+      \item \textbf{80\%-й доверительный интервал ($z = 1{,}28$):} квантиль стандартного нормального распределения задаёт коридор, в который с вероятностью 80\% попадает фактическое значение (8 из 10 реализаций).
+    \end{itemize}
+  \end{column}
+
+  \begin{column}{0.49\linewidth}
+    \subhead{Согласование прогнозов по полу}
+    {\fontsize{8.1}{10.8}\selectfont
+    Мужчины и женщины прогнозируются независимо, после чего итоговый прогноз и границы интервала получаются суммированием:}
+    \eqblock{%
+      $$\hat{P}^{\text{общ}}_t = \hat{P}^{\text{м}}_t + \hat{P}^{\text{ж}}_t$$
+      $$L^{\text{общ}}_t = L^{\text{м}}_t + L^{\text{ж}}_t, \qquad U^{\text{общ}}_t = U^{\text{м}}_t + U^{\text{ж}}_t$$
+    }
+    {\fontsize{7.5}{9.6}\selectfont\color{Muted}Такой подход гарантирует точное соблюдение баланса «мужчины + женщины = всего» для каждой территории и года.}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% --- SLIDE 9: Model 1 — Linear Regression ---
+\begin{frame}{Модель 1: линейная регрессия (МНК)}
+\noindent{\fontsize{8.2}{11}\selectfont
+Линейный тренд строится методом наименьших квадратов (МНК): параметры прямой подбираются так, чтобы минимизировать сумму квадратов отклонений фактических значений за 2010–2025 гг. от прямой линии.}
+
+\vspace{3pt}
+\eqblock{%
+  Точечный прогноз и 80\%-й доверительный интервал:
+  $$\hat{y}_t = \max(0,\; \beta_1 t + \beta_0), \qquad [L_t,\, U_t] = \bigl[\max(0,\; \hat{y}_t - 1{,}28\cdot s_t),\;\; \hat{y}_t + 1{,}28\cdot s_t\bigr].$$
+  {\fontsize{7.6}{9.6}\selectfont\color{Muted}Где $\beta_1$ — средняя скорость изменения (чел./год), $\beta_0$ — свободный член, $s_t$ — стандартная ошибка прогноза, возрастающая с увеличением горизонта.}
+}
+
+\vspace{3pt}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.48\linewidth}
+    \subhead{Преимущества}
+    \begin{itemize}
+      \item Прозрачная интерпретация наклона $\beta_1$: сразу видна средняя ежегодная убыль или прирост населения.
+      \item Простой и устойчивый базовый ориентир для сравнения с адаптивными моделями.
+    \end{itemize}
+  \end{column}
+  \begin{column}{0.48\linewidth}
+    \subhead{Ограничения}
+    \begin{itemize}
+      \item Предполагает постоянную скорость изменения на всём интервале и не учитывает ускорение убыли после 2020 г.
+      \item Показывает наибольшую ошибку среди трёх моделей при проверке на контрольных годах \texttt{2022–2025}.
+    \end{itemize}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% --- SLIDE 10: Model 2 — Holt's Damped Exponential Smoothing ---
+\begin{frame}{Модель 2: экспоненциальное сглаживание Хольта}
+\noindent{\fontsize{8.1}{10.8}\selectfont
+Модель с аддитивной ошибкой, аддитивным затухающим трендом и без сезонности (годовые наблюдения) разделяет ряд на текущий уровень $\ell_t$ и скорость изменения (тренд) $b_t$. Прогноз строится от последнего года $T = 2025$.}
+
+\vspace{3pt}
+\eqblock{%
+  Рекуррентное обновление уровня и тренда:
+  $$\ell_t = \alpha y_t + (1 - \alpha)(\ell_{t-1} + \phi b_{t-1}), \qquad b_t = \beta(\ell_t - \ell_{t-1}) + (1 - \beta)\phi b_{t-1}.$$
+  Прогноз на $h$ лет вперёд и полуширина 80\%-го интервала:
+  $$\hat{y}_{T+h} = \max\!\left(0,\; \ell_T + \left(\sum_{k=1}^{h} \phi^k\right) b_T\right), \qquad \Delta_h = 1{,}28\,\hat{\sigma}\sqrt{h}.$$
+  {\fontsize{7.4}{9.2}\selectfont\color{Muted}Где $\alpha,\beta \in (0,1)$ — веса новых наблюдений, $\phi \in (0,1)$ — коэффициент затухания тренда, $\hat{\sigma}$ — стандартное отклонение ошибок модели на истории.}
+}
+
+\vspace{2pt}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.48\linewidth}
+    \subhead{Роль затухания тренда $\phi < 1$}
+    \begin{itemize}
+      \item Множитель $\sum_{k=1}^{h} \phi^k$ плавно замедляет темп убыли на 10-летнем горизонте.
+      \item Исключает нереалистичный обвал численности малых районов до нуля.
+    \end{itemize}
+  \end{column}
+  \begin{column}{0.48\linewidth}
+    \subhead{Результат в платформе}
+    \begin{itemize}
+      \item Лучшая точность среди всех моделей на контрольном периоде \texttt{2022–2025}.
+      \item Прогноз для Беларуси к 2035 г.: \textbf{8,66 млн} ($[8{,}60;\, 8{,}72]$ млн).
+    \end{itemize}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% --- SLIDE 11: Model 3 — Prophet (Piecewise-Linear Trend) ---
+\begin{frame}{Модель 3: Prophet (кусочно-линейный тренд с изломами)}
+\noindent{\fontsize{8.2}{11}\selectfont
+В отличие от прямой МНК, модель Prophet строит кусочно-линейный тренд: наклон прямой может меняться в точках излома (например, при ускорении убыли после 2020 г.). Сезонные компоненты отключены, так как данные годовые.}
+
+\vspace{3pt}
+\eqblock{%
+  Уравнение кусочно-линейного тренда:
+  $$y(t) = (k + \Delta k_t)\,t + m_t + \varepsilon_t.$$
+  {\fontsize{7.6}{9.6}\selectfont\color{Muted}Где $k$ — базовый наклон в начале периода, $\Delta k_t$ — накопленное изменение наклона в точках излома, $m_t$ — смещение (обеспечивает непрерывность ломаной), $\varepsilon_t$ — случайная ошибка наблюдения.}
+}
+
+\vspace{3pt}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.48\linewidth}
+    \subhead{Защита от переобучения ($\tau = 0{,}05$)}
+    \begin{itemize}
+      \item На коротком ряде из 16 точек избыточное число изломов приводит к подгонке под случайные колебания.
+      \item Параметр регуляризации $\tau = 0{,}05$ ограничивает число и амплитуду сдвигов $\Delta k_t$, сохраняя только значимые переломы тренда.
+    \end{itemize}
+  \end{column}
+  \begin{column}{0.48\linewidth}
+    \subhead{Особенности прогнозирования}
+    \begin{itemize}
+      \item Гибко подстраивается под резкую смену динамики в отдельных районах.
+      \item Закладывает вероятность будущих изломов, поэтому 80\%-й коридор неопределённости существенно шире, чем у модели Хольта.
+    \end{itemize}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% --- SLIDE 12: Comparison of Trajectories & Uncertainty Bands ---
+\begin{frame}{Сравнение траекторий и коридоров неопределённости (2020–2035)}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.53\linewidth}
+    \subhead{Прогноз населения Беларуси и 80\%-е интервалы}
+    \vspace{3pt}
+    \centering
+    \begin{tikzpicture}[x=0.43cm, y=3.25cm]
+      \fill[Tint] (5, 0) rectangle (15, 1.40);
+      \draw[Border, dashed, line width=0.7pt] (5, 0) -- (5, 1.40);
+      \node[anchor=north east, font=\fontsize{6.8}{8}\selectfont\bfseries, text=Muted] at (4.7, 1.37) {Факт};
+      \node[anchor=north west, font=\fontsize{6.8}{8}\selectfont\bfseries, text=Accent] at (5.3, 1.37) {Прогноз};
+
+      \foreach \val/\lbl in {0.15/8{,}2, 0.55/8{,}6, 0.95/9{,}0, 1.35/9{,}4} {
+        \draw[Hairline, line width=0.45pt] (0, \val) -- (15, \val);
+        \node[anchor=east, font=\fontsize{6.8}{8}\selectfont, text=Muted] at (-0.25, \val) {$\lbl$};
+      }
+      \node[anchor=south west, font=\fontsize{6.6}{8}\selectfont, text=Muted] at (-0.35, 1.41) {млн чел.};
+
+      \foreach \yr/\x in {2020/0, 2025/5, 2030/10, 2035/15} {
+        \draw[Border, line width=0.5pt] (\x, 0) -- (\x, -0.035);
+        \node[anchor=north, font=\fontsize{6.8}{8}\selectfont, text=Muted] at (\x, -0.045) {\yr};
+      }
+      \draw[Border, line width=0.6pt] (0, 0) -- (15, 0);
+
+      % Prophet 80% band
+      \fill[Accent, opacity=0.11]
+        (5, 1.033) -- (6, 0.985) -- (8, 0.927) -- (10, 0.895) -- (12, 0.889) -- (15, 0.905) --
+        (15, 0.100) -- (12, 0.428) -- (10, 0.625) -- (8, 0.807) -- (6, 0.962) -- (5, 1.033) -- cycle;
+
+      % Holt 80% band
+      \fill[TealMuted, opacity=0.20]
+        (5, 1.033) -- (6, 1.004) -- (8, 0.925) -- (10, 0.848) -- (12, 0.773) -- (15, 0.669) --
+        (15, 0.546) -- (12, 0.671) -- (10, 0.761) -- (8, 0.858) -- (6, 0.965) -- (5, 1.033) -- cycle;
+
+      % Historical
+      \draw[Ink, line width=1.6pt]
+        (0, 1.330) -- (1, 1.253) -- (2, 1.178) -- (3, 1.128) -- (4, 1.083) -- (5, 1.033);
+
+      % Forecast trajectories starting from 2025 actual (9.08M)
+      \draw[AmberMuted, line width=1.2pt, dashed] (5, 1.033) -- (6, 1.105) -- (10, 1.006) -- (15, 0.883);
+      \draw[TealMuted, line width=1.5pt, dashed] (5, 1.033) -- (6, 0.984) -- (8, 0.892) -- (10, 0.804) -- (12, 0.722) -- (15, 0.608);
+      \draw[Accent, line width=1.3pt, dashed] (5, 1.033) -- (6, 0.974) -- (8, 0.866) -- (10, 0.758) -- (12, 0.651) -- (15, 0.489);
+
+      \node[anchor=west, font=\fontsize{6.8}{8}\selectfont\bfseries, text=AmberMuted] at (9.4, 1.11) {Линейная: 8,93};
+      \node[anchor=west, font=\fontsize{6.8}{8}\selectfont\bfseries, text=TealMuted] at (9.8, 0.54) {Хольт: 8,66};
+      \node[anchor=west, font=\fontsize{6.8}{8}\selectfont\bfseries, text=Accent] at (9.0, 0.20) {Prophet: 8,54};
+    \end{tikzpicture}
+  \end{column}
+
+  \begin{column}{0.44\linewidth}
+    \subhead{Почему используются три модели}
+    \begin{itemize}
+      \item \textbf{Линейная регрессия (8,93 млн):} усредняет весь 15-летний период, поэтому проходит выше факта 2025 г. и даёт оптимистичную верхнюю оценку.
+      \item \textbf{Сглаживание Хольта (8,66 млн):} опирается на актуальный темп с затуханием и формирует наиболее узкий коридор ($\pm 61$ тыс. чел.).
+      \item \textbf{Prophet (8,54 млн):} переносит недавнее ускорение убыли в будущее и закладывает риск новых изломов ($\pm 403$ тыс. чел.).
+    \end{itemize}
+    \vspace{4pt}
+    {\fontsize{7.5}{9.6}\selectfont\color{Muted}Совместное отображение трёх моделей позволяет пользователю видеть диапазон возможных траекторий, а не одну цифру.}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% --- SLIDE 13: Error Calculation & Holdout Validation ---
+\begin{frame}{Оценка точности моделей на отложенных данных (2022–2025)}
+\noindent{\fontsize{8.1}{10.8}\selectfont
+Модели обучаются на периоде \texttt{2010–2021} и проверяются на 4 отложенных фактических годах (\texttt{2022–2025}) по \textbf{130} прогнозируемым территориальным единицам (республика, районы и города): $N = 130 \times 4 = 520$ наблюдений.}
+
+\vspace{2pt}
+\eqblock{%
+  $$\text{MAE} = \frac{1}{N}\sum_{i=1}^{N}|\hat{y}_i - y_i|, \qquad
+    \text{MAPE} = \frac{100\%}{N}\sum_{i=1}^{N}\frac{|\hat{y}_i - y_i|}{y_i}, \qquad
+    \text{RMSE} = \sqrt{\frac{1}{N}\sum_{i=1}^{N}(\hat{y}_i - y_i)^2}.$$
+  {\fontsize{7.5}{9.4}\selectfont\color{Muted}Где $\hat{y}_i$ — прогноз, $y_i$ — факт. MAE — средняя ошибка в людях, MAPE — относительная ошибка в \% (сравнивает районы разного размера), RMSE сильнее штрафует за крупные промахи.}
+}
+
+\vspace{3pt}
+\subhead{Итоговое сравнение точности моделей}
+\vspace{2pt}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.24}
+{\fontsize{8.0}{10.2}\selectfont
+\begin{tabular}{|l|r|r|r|l|}
+  \hline
+  \textbf{Модель прогнозирования} & \textbf{MAPE} & \textbf{MAE, чел.} & \textbf{RMSE, чел.} & \textbf{Вывод} \\
+  \hline
+  \textbf{Экспоненциальное сглаживание Хольта} & \textbf{1,17\%} & \textbf{1 259} & \textbf{5 538} & \color{GreenMuted}\textbf{Лучшая модель} \\ \hline
+  Prophet & 1,35\% & 1 812 & 8 613 & Точнее на изломах \\ \hline
+  Линейная регрессия (МНК) & 1,98\% & 4 396 & 20 845 & Базовый ориентир \\
+  \hline
+\end{tabular}}
+
+\vspace{4pt}
+{\fontsize{7.5}{9.5}\selectfont\color{Muted}Метрики сохраняются в базе данных и отображаются в списке выбора моделей и на вкладке «Обзор».}
+\end{frame}
+
+% --- SLIDE 14: Cohort-Component Scenarios & Structural Forecast (NO FORMULAS) ---
+\begin{frame}{Когортные сценарии и структурный прогноз}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.53\linewidth}
+    \subhead{Сценарное моделирование (17 когорт)}
+    \begin{itemize}
+      \item Переход 17 пятилетних половозрастных когорт ($0\text{–}4, \dots, 80+$) с шагом 5 лет ($2025 \to 2030 \to 2035$) и годовой интерполяцией.
+      \item Пользователь меняет коэффициенты \textbf{рождаемости}, \textbf{смертности} и \textbf{миграции} или выбирает готовые сценарии: «Базовый», «Рост рождаемости», «Без миграции».
+      \item В отличие от экстраполяции рядов, учитываются реальные «демографические волны» пирамиды.
+    \end{itemize}
+
+    \vspace{3pt}
+    \subhead{Структурный прогноз (2010–2035)}
+    \begin{itemize}\setlength{\itemsep}{3pt}
+      \item Реконструкция групп трудоспособности за \texttt{2010–2019} с учётом пенсионной реформы (60М/55Ж $\to$ 63М/58Ж; проверка на 2020 г.: расхождение $\le 0{,}02\text{ п.п.}$).
+      \item Прогноз урбанизации, старения и демографической нагрузки на \texttt{2026–2035} с быстрым отображением на карте.
+    \end{itemize}
+  \end{column}
+
+  \begin{column}{0.45\linewidth}
+    \subhead{Схема 5-летнего шага когортной модели}
+    \vspace{4pt}
+    \centering
+    \begin{tikzpicture}[
+      coh/.style={draw=Ink!65, fill=Canvas, rounded corners=3pt, minimum width=2.85cm,
+                  minimum height=0.56cm, font=\fontsize{7.4}{9}\selectfont\bfseries, text=Ink},
+      arr/.style={-{Stealth[length=4.5pt]}, line width=0.85pt, draw=Ink!70}
+    ]
+      \node[coh, fill=AccentSoft, draw=Accent] (c0) {Когорта 0–4 (новорожд.)};
+      \node[coh, below=0.44cm of c0] (c1) {Дети 5–14 лет};
+      \node[coh, fill=Tint, draw=TealMuted, below=0.44cm of c1] (crepr) {Репродуктивные 15–49};
+      \node[coh, below=0.44cm of crepr] (cwork) {Зрелые 50–79 лет};
+      \node[coh, fill=Tint, below=0.44cm of cwork] (c80) {Открытая когорта 80+};
+
+      \draw[arr] (c0) -- node[right=2pt, font=\fontsize{6.4}{8}\selectfont, text=Muted]{дожитие и миграция} (c1);
+      \draw[arr] (c1) -- node[right=2pt, font=\fontsize{6.4}{8}\selectfont, text=Muted]{дожитие и миграция} (crepr);
+      \draw[arr] (crepr) -- node[right=2pt, font=\fontsize{6.4}{8}\selectfont, text=Muted]{дожитие и миграция} (cwork);
+      \draw[arr] (cwork) -- node[right=2pt, font=\fontsize{6.4}{8}\selectfont, text=Muted]{переход в 80+} (c80);
+
+      \draw[arr, draw=Accent, line width=0.95pt]
+        (crepr.west) -- ++(-0.48, 0) |- node[pos=0.25, left=2pt, font=\fontsize{6.7}{8.3}\selectfont\bfseries, text=Accent, align=right]{рождаемость\\(сценарий)} (c0.west);
+    \end{tikzpicture}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% --- SLIDE 15: AI Assistant Architecture (Corrected Flow, Clean Russian) ---
+\begin{frame}{Персональный ИИ-ассистент: архитектура агента и MCP}
+\centering
+\begin{tikzpicture}[
+  st/.style={draw=Ink!70, fill=Canvas, rounded corners=3pt, line width=0.85pt,
+             inner sep=5.5pt, align=center, font=\fontsize{7.6}{9.8}\selectfont, minimum height=1.18cm},
+  arr/.style={-{Stealth[length=4.6pt]}, line width=0.9pt, draw=Accent},
+  biarr/.style={{Stealth[length=4.6pt]}-{Stealth[length=4.6pt]}, line width=0.9pt, draw=TealMuted}
+]
+  % Top row: User -> Agent -> Streamed Answer
+  \node[st, minimum width=3.05cm, fill=Tint] (q) at (0, 0) {\textbf{1. Вопрос пользователя}\\[2pt]Запрос на естественном\\русском или английском};
+  \node[st, minimum width=3.65cm, fill=AccentSoft, draw=Accent] (ag) at (4.85, 0) {\textbf{2. ИИ-агент (цикл анализа)}\\[2pt]Выбор инструментов,\\проверка и синтез ответа};
+  \node[st, minimum width=3.25cm] (ans) at (10.15, 0) {\textbf{4. Потоковый ответ (SSE)}\\[2pt]Факты из БД и ссылки\\перехода на карту};
+
+  % Bottom row: MCP Server <-> SQLite DB under Agent
+  \node[st, minimum width=3.55cm, draw=TealMuted, fill=Tint] (mcp) at (4.85, -2.08) {\textbf{3. Сервер MCP}\\[2pt]11 специализированных\\инструментов (только чтение)};
+  \node[st, minimum width=2.8cm, draw=TealMuted] (db) at (10.35, -2.08) {\textbf{База данных SQLite}\\[2pt]Факты и прогнозы\\(2010–2035 гг.)};
+
+  \draw[arr] (q) -- (ag);
+  \draw[arr] (ag) -- node[above=2pt, font=\fontsize{6.8}{8}\selectfont\bfseries, text=Accent]{Ответ} (ans);
+  \draw[biarr] (ag) -- node[right=4pt, font=\fontsize{6.6}{8.0}\selectfont\bfseries, text=TealMuted, align=left]{Вызов MCP /\\данные (итерации)} (mcp);
+  \draw[arr, draw=TealMuted] (mcp) -- node[above=2pt, font=\fontsize{6.6}{8}\selectfont\bfseries, text=TealMuted]{SQL (чтение)} (db);
+\end{tikzpicture}
+
+\vspace{5pt}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.48\linewidth}
+    \subhead{Опора на реальные данные}
+    \begin{itemize}
+      \item Все числовые показатели извлекаются из базы данных через сервер MCP, а не из памяти языковой модели — исключены выдуманные цифры.
+      \item Агент может выполнять несколько шагов подряд: найти район, запросить рейтинг и сопоставить с прогнозом.
+    \end{itemize}
+  \end{column}
+  \begin{column}{0.48\linewidth}
+    \subhead{Безопасность и связь с интерфейсом}
+    \begin{itemize}
+      \item \textbf{Режим только чтения:} разрешены исключительно запросы на выборку (\texttt{SELECT / WITH}) с лимитами строк и времени.
+      \item \textbf{Навигация:} упомянутые территории автоматически становятся интерактивными ссылками для перехода на карту.
+    \end{itemize}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% --- SLIDE 16: Catalog of All 11 MCP Tools ---
+\begin{frame}{Каталог 11 инструментов сервера MCP}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.14}
+{\fontsize{7.0}{8.8}\selectfont
+\begin{tabular}{|>{\raggedright\arraybackslash}p{2.15cm}|>{\raggedright\arraybackslash}p{2.95cm}|>{\raggedright\arraybackslash}p{8.45cm}|}
+  \hline
+  \textbf{Группа} & \textbf{Инструмент} & \textbf{Назначение и возвращаемые данные} \\
+  \hline
+  \textbf{Справочники (2)} & Каталог показателей & Перечень метрик, единиц измерения, доступных лет и моделей прогноза \\ \cline{2-3}
+   & Поиск территорий & Поиск республики, областей, районов и городов в любом падеже \\ \hline
+  \textbf{Динамика и рейтинги (5)} & Временные ряды & Исторические значения и прогнозы по годам для одной или нескольких территорий \\ \cline{2-3}
+   & Рейтинг территорий & Топ-N районов по показателю за год, а также среднее, медиана, минимум и максимум \\ \cline{2-3}
+   & Сравнение двух лет & Абсолютное и процентное изменение показателя, лидеры роста и падения \\ \cline{2-3}
+   & Итоги по областям & Сводка по 6 областям, г. Минску и стране без двойного учёта городов \\ \cline{2-3}
+   & Профиль территории & Все ключевые показатели выбранного района за год в одном ответе \\ \hline
+  \textbf{Структура и SQL (4)} & Возрастная структура & 17 пятилетних когорт, доли групп трудоспособности и нагрузка \\ \cline{2-3}
+   & Городской / сельский & Динамика городского и сельского населения и доли урбанизации (\%) \\ \cline{2-3}
+   & Рейтинг по структуре & Ранжирование районов по старению, нагрузке и урбанизации \\ \cline{2-3}
+   & Резервный SQL-запрос & Единичный запрос только на чтение (\texttt{SELECT / WITH}) для сложных выборок \\
+  \hline
+\end{tabular}}
+\end{frame}
+
+% --- SLIDE 17: Worked Example of AI Assistant ---
+\begin{frame}{Пример работы ИИ-ассистента: от вопроса к фактам}
+\noindent{\fontsize{8.1}{10.8}\selectfont
+\textbf{Вопрос пользователя:} «Назови 3 самых стареющих района Беларуси в 2025 году и покажи прогноз их населения до 2035 года».}
+
+\vspace{6pt}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.48\linewidth}
+    \subhead{Шаги рассуждения и вызовы MCP}
+    \begin{enumerate}\setlength{\itemsep}{4pt}
+      \item \textbf{Декомпозиция:} агент разделяет запрос на поиск лидеров старения (2025 г.) и получение прогнозов численности (2025–2035 гг.).
+      \item \textbf{Вызов 1 — «Рейтинг по структуре»:} запрашивает топ-3 района по доле старше трудоспособного за 2025 г.
+      \item \textbf{Вызов 2 — «Временные ряды»:} по полученным кодам районов запрашивает прогноз модели Хольта на 2025–2035 гг.
+      \item \textbf{Синтез ответа:} формирует текст строго по таблицам из БД и добавляет ссылки для перехода на карту.
+    \end{enumerate}
+  \end{column}
+
+  \begin{column}{0.49\linewidth}
+    \subhead{Фактические данные, полученные из БД}
+    \vspace{2pt}
+    \setlength{\tabcolsep}{3.5pt}
+    \renewcommand{\arraystretch}{1.28}
+    {\fontsize{7.5}{9.6}\selectfont
+    \begin{tabular}{|l|r|r|r|}
+      \hline
+      \textbf{Район} & \textbf{Старше, \%} & \textbf{2025 г.} & \textbf{Прогноз 2035} \\
+      \hline
+      Свислочский & 40,5\% & 12,0 тыс. & 7,8 тыс. ($-35{,}3\%$) \\ \hline
+      Зельвенский & 37,2\% & 12,3 тыс. & 9,0 тыс. ($-26{,}7\%$) \\ \hline
+      Ушачский & 36,2\% & 11,1 тыс. & 9,1 тыс. ($-18{,}6\%$) \\
+      \hline
+    \end{tabular}}
+
+    \vspace{8pt}
+    \subhead{Что видит пользователь в чате}
+    \begin{itemize}
+      \item Раскрываемые карточки вызванных инструментов с параметрами и временем ответа.
+      \item Вывод без домыслов и кликабельные ссылки перехода на Свислочский, Зельвенский и Ушачский районы на карте.
+    \end{itemize}
+  \end{column}
+\end{columns}
+\end{frame}

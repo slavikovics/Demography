@@ -1,0 +1,197 @@
+% ============================================================================
+% SLIDES 27-32: 2035 Forecasts (2 slides), QA, Limitations, Summary & Closing
+% ============================================================================
+
+% --- SLIDE 27: 2035 Country Forecasts & Scenarios ---
+\begin{frame}{Прогнозы населения Беларуси на 2035 год и сценарии}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.24\linewidth}
+    \statitem{8,66 млн}{Прогноз Хольта (2035)}{$[8{,}60;\, 8{,}72]$ млн ($-4{,}7\%$)}
+  \end{column}
+  \begin{column}{0.24\linewidth}
+    \statitem{+192 тыс.}{Сценарий +20\% рожд.}{к базовому когортному}
+  \end{column}
+  \begin{column}{0.24\linewidth}
+    \statitem{80,4\%}{Урбанизация (2035)}{прогноз ($+1{,}5$ п.п. к 2025)}
+  \end{column}
+  \begin{column}{0.24\linewidth}
+    \statitem{27,1\%}{Старше труд. (2035)}{прогноз ($+2{,}3$ п.п. к 2025)}
+  \end{column}
+\end{columns}
+
+\vspace{6pt}
+\noindent\tikz\draw[Hairline, line width=0.6pt](0,0)--(\linewidth,0);
+\vspace{5pt}
+
+\subhead{Изменение численности населения Беларуси к 2035 г. относительно факта 2025 г. (9,08 млн)}
+\vspace{3pt}
+\centering
+\begin{tikzpicture}[x=0.82cm, y=0.52cm]
+  % Honest zero-based percentage grid (0% to -8%)
+  \foreach \pct/\x in {0\%/0, {-2\%}/2, {-4\%}/4, {-6\%}/6, {-8\%}/8} {
+    \draw[Hairline, line width=0.45pt] (\x, -0.55) -- (\x, 5.55);
+    \node[anchor=north, font=\fontsize{7.0}{8.5}\selectfont, text=Muted] at (\x, -0.62) {\pct};
+  }
+  \draw[Border, line width=0.7pt] (0, -0.55) -- (0, 5.55);
+
+  \foreach \y/\lbl/\val/\w/\col in {%
+    5/{Линейная регрессия (МНК)}/{$-1{,}6\%$ (8,93 млн)}/1.65/AmberMuted,%
+    4/{Сглаживание Хольта (лучшая)}/{$-4{,}7\%$ (8,66 млн)}/4.68/TealMuted,%
+    3/{Когортный (+20\% рождаемости)}/{$-4{,}7\%$ (8,66 млн)}/4.68/GreenMuted,%
+    2/{Prophet}/{$-6{,}0\%$ (8,54 млн)}/5.98/Accent,%
+    1/{Когортный (базовый)}/{$-6{,}8\%$ (8,46 млн)}/6.80/Ink,%
+    0/{Когортный (без миграции)}/{$-8{,}0\%$ (8,36 млн)}/8.01/Muted%
+  } {
+    \node[anchor=east, font=\fontsize{7.5}{9}\selectfont, text=Body] at (-0.25, \y) {\lbl};
+    \fill[\col!85, rounded corners=1.5pt] (0, \y-0.22) rectangle (\w, \y+0.22);
+    \node[anchor=west, font=\fontsize{7.4}{9}\selectfont\bfseries, text=\col] at (\w+0.18, \y) {\val};
+  }
+\end{tikzpicture}
+\end{frame}
+
+% --- SLIDE 28: Regional Polarization by 2035 Forecast ---
+\begin{frame}{Районная поляризация по прогнозу на 2035 год}
+\noindent{\fontsize{8.1}{10.8}\selectfont
+По наиболее точной модели (экспоненциальное сглаживание Хольта) к 2035 году из \textbf{119} территорий карты рост численности прогнозируется только в \textbf{9} территориях, тогда как \textbf{110} сокращаются.}
+
+\vspace{5pt}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.24}
+{\fontsize{7.8}{10}\selectfont
+\begin{tabular}{|l|r|r|r|r|}
+  \hline
+  \textbf{Территория} & \textbf{Факт 2025 (Белстат)} & \textbf{Прогноз 2035 (Хольт)} & \textbf{Изм., \%} & \textbf{Прогноз 2035 (Prophet)} \\
+  \hline
+  Минский район & 283,3 тыс. & 339,2 тыс. & \color{GreenMuted}\textbf{+19,8\%} & 334,6 тыс. \\ \hline
+  Смолевичский район & 120,2 тыс. & 126,4 тыс. & \color{GreenMuted}\textbf{+5,1\%} & 127,9 тыс. \\ \hline
+  Дзержинский район & 70,9 тыс. & 73,8 тыс. & \color{GreenMuted}\textbf{+4,1\%} & 72,3 тыс. \\ \hline
+  г. Минск & 1 995,9 тыс. & 2 003,7 тыс. & \color{GreenMuted}\textbf{+0,4\%} & 1 976,3 тыс. \\ \hline
+  Вороновский район & 20,1 тыс. & 14,4 тыс. & \color{AmberMuted}\textbf{$-28{,}7\%$} & 12,6 тыс. \\ \hline
+  Дрибинский район & 9,1 тыс. & 6,4 тыс. & \color{AmberMuted}\textbf{$-28{,}8\%$} & 6,6 тыс. \\ \hline
+  Краснопольский район & 8,4 тыс. & 5,7 тыс. & \color{RedMuted}\textbf{$-31{,}6\%$} & 6,4 тыс. \\ \hline
+  Свислочский район & 12,0 тыс. & 7,8 тыс. & \color{RedMuted}\textbf{$-35{,}3\%$} & 7,1 тыс. \\
+  \hline
+\end{tabular}}
+
+\vspace{5pt}
+{\fontsize{7.6}{9.8}\selectfont\color{Muted}Обе независимые модели (Хольт и Prophet) подтверждают усиление концентрации населения в Минской агломерации и ускоренное сжатие малых периферийных районов.}
+\end{frame}
+
+% --- SLIDE 29: Security, Testing & Deployment ---
+\begin{frame}{Безопасность, тестирование и развёртывание}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.31\linewidth}
+    \subhead{Безопасность и БД}
+    \begin{itemize}
+      \item Параметризованные SQL-запросы (\texttt{?}) и белый список таблиц.
+      \item Сервер MCP работает строго в режиме чтения (\texttt{SELECT / WITH}).
+      \item Проверка входных данных API через Pydantic и корректные HTTP-статусы.
+      \item Потокобезопасная запись SQLite (\texttt{WAL}).
+    \end{itemize}
+  \end{column}
+
+  \begin{column}{0.32\linewidth}
+    \subhead{66 автотестов}
+    \begin{itemize}
+      \item \textbf{46 тестов серверной части и MCP (\texttt{pytest}):} REST API, загрузчик, слияние городов, согласование прогнозов, когортная и структурная модели, инструменты MCP.
+      \item \textbf{20 тестов клиентской части (\texttt{Vitest}):} маршрутизация, состояние в адресной строке, графики, пирамида, легенда, сравнение, ползунки.
+    \end{itemize}
+  \end{column}
+
+  \begin{column}{0.31\linewidth}
+    \subhead{Сборка и автоматическая проверка}
+    \begin{itemize}
+      \item Переход клиентской части со стандартной сборки на \textbf{Vite + Vitest} (сборка за \textbf{2,6~с}).
+      \item \textbf{GitHub Actions:} автоматический прогон 66 тестов и сборки при каждом изменении кода.
+      \item \textbf{Docker Compose:} 3 сервиса с проверками работоспособности и профилем синхронизации с Белстатом.
+    \end{itemize}
+  \end{column}
+\end{columns}
+
+\vspace{8pt}
+\noindent\tikz\draw[Hairline, line width=0.6pt](0,0)--(\linewidth,0);
+\vspace{6pt}
+
+\centering
+\begin{tikzpicture}[
+  cistep/.style={draw=Border, fill=Tint, rounded corners=3pt, line width=0.7pt,
+               inner xsep=4.5pt, inner ysep=4.2pt, font=\fontsize{7.0}{8.5}\selectfont\bfseries, text=Ink},
+  arr/.style={-{Stealth[length=4.0pt]}, line width=0.85pt, draw=Accent}
+]
+  \node[cistep] (s1) {Обновление (Git)};
+  \node[cistep, right=0.26cm of s1] (s2) {Тесты сервера (46)};
+  \node[cistep, right=0.26cm of s2] (s3) {Тесты интерфейса (20)};
+  \node[cistep, right=0.26cm of s3] (s4) {Сборка (2,6~с)};
+  \node[cistep, right=0.26cm of s4, fill=Ink, draw=Ink, text=white] (s5) {Контейнеры Docker};
+  \draw[arr] (s1)--(s2); \draw[arr] (s2)--(s3); \draw[arr] (s3)--(s4); \draw[arr] (s4)--(s5);
+\end{tikzpicture}
+\end{frame}
+
+% --- SLIDE 30: Limitations & Methodological Assumptions ---
+\begin{frame}{Ограничения моделей и методологические допущения}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.48\linewidth}
+    \subhead{Ограничения данных и прогнозов}
+    \begin{itemize}
+      \item \textbf{Короткая длина рядов (16 лет):} годовая выборка \texttt{2010–2025} ограничивает сложность статистических моделей и требует жёсткой регуляризации (затухание тренда Хольта, $\tau = 0{,}05$ в Prophet).
+      \item \textbf{Административные изменения в истории:} разовые реформы (например, объединение г. Орши и Оршанского района в 2013 г.) создают скачки в ряде и требуют осторожной интерпретации прогнозов по отдельным районам.
+    \end{itemize}
+  \end{column}
+
+  \begin{column}{0.02\linewidth}
+    \centering
+    \tikz\draw[Hairline, line width=0.6pt](0,0)--(0,5.2cm);
+  \end{column}
+
+  \begin{column}{0.48\linewidth}
+    \subhead{Архитектурные допущения}
+    \begin{itemize}
+      \item \textbf{Независимость уровней прогнозирования:} районы и республика прогнозируются раздельно, поэтому сумма прогнозов районов может слегка отличаться от прогноза по стране — это мотивирует внедрение иерархического согласования.
+      \item \textbf{Внешний провайдер языковой модели:} для работы диалогового ИИ-чата требуется API-ключ провайдера; при этом вся аналитическая платформа, прогнозы и база данных функционируют полностью автономно.
+    \end{itemize}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% --- SLIDE 31: Summary & Future Work ---
+\begin{frame}{Основные результаты и направления развития}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.49\linewidth}
+    \subhead{Достигнутые результаты модернизации}
+    \vspace{1pt}
+    \begin{itemize}\setlength{\itemsep}{2.5pt}
+      \item Расширена и очищена база данных (\textbf{440 тыс.} записей Белстата за \texttt{2010–2025}), обеспечено полное покрытие карты (\textbf{119/119 территорий}).
+      \item Доработаны и проверены 3 модели прогнозирования (лучшая — сглаживание Хольта, MAPE \textbf{1,17\%}), добавлены когортные сценарии и структурный прогноз до 2035 г.
+      \item Обновлён двуязычный веб-интерфейс с тепловой картой (19 показателей), полноэкранными карточками, сравнением районов и аналитической таблицей.
+      \item Реализован персональный ИИ-ассистент на базе 11 инструментов сервера MCP (только чтение) с потоковым чатом и ссылками на карту.
+      \item Внедрены 66 автотестов, автоматическая проверка в GitHub Actions и развёртывание в Docker Compose.
+    \end{itemize}
+  \end{column}
+
+  \begin{column}{0.02\linewidth}
+    \centering
+    \tikz\draw[Hairline, line width=0.6pt](0,0)--(0,5.5cm);
+  \end{column}
+
+  \begin{column}{0.47\linewidth}
+    \subhead{Направления дальнейшего развития}
+    \vspace{3pt}
+    \begin{itemize}
+      \item \textbf{Иерархическое согласование прогнозов:} точное согласование оценок по цепочке «районы $\to$ области $\to$ республика».
+      \item \textbf{Картографический слой областей:} переключение детализации тепловой карты между районным и областным уровнями.
+      \item \textbf{Встроенные графики в чате:} автоматическая визуализация временных рядов и рейтингов прямо в ответах ИИ-ассистента.
+      \item \textbf{Эксплуатация:} обратный прокси-сервер Nginx с кэшированием запросов и тёмная тема интерфейса.
+    \end{itemize}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% --- SLIDE 32: Clean Minimalist Closing Slide (No GitHub URL, No Authors, No Side Bar) ---
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \fill[Canvas] (current page.south west) rectangle (current page.north east);
+
+  \node[anchor=center, text=Ink, font=\fontsize{30}{34}\selectfont\bfseries]
+    at (current page.center) {Спасибо за внимание!};
+\end{tikzpicture}
+\end{frame}
