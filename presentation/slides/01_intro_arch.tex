@@ -7,8 +7,6 @@
 \begin{tikzpicture}[remember picture, overlay]
   % Crisp white canvas with subtle flat left accent line
   \fill[Canvas] (current page.south west) rectangle (current page.north east);
-  \fill[Ink] (current page.north west) rectangle ([xshift=0.35cm]current page.south west);
-  \fill[Accent] ([xshift=0.35cm]current page.north west) rectangle ([xshift=0.43cm]current page.south west);
 
   % Course & university
   \node[anchor=north west, text=Muted, font=\fontsize{8.5}{10}\selectfont\bfseries]

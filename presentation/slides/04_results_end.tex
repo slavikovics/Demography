@@ -154,8 +154,6 @@
 \begin{frame}[plain]
 \begin{tikzpicture}[remember picture, overlay]
   \fill[Canvas] (current page.south west) rectangle (current page.north east);
-  \fill[Ink] (current page.north west) rectangle ([xshift=0.35cm]current page.south west);
-  \fill[Accent] ([xshift=0.35cm]current page.north west) rectangle ([xshift=0.43cm]current page.south west);
 
   \node[anchor=west, text=Ink, font=\fontsize{28}{32}\selectfont\bfseries]
     at ([xshift=1.5cm, yshift=0.9cm]current page.west) {Спасибо за внимание!};
@@ -164,12 +162,8 @@
     ([xshift=1.5cm, yshift=-0.1cm]current page.west) --
     ([xshift=14.4cm, yshift=-0.1cm]current page.west);
 
-  \node[anchor=west, text=Body, font=\fontsize{10.5}{15}\selectfont]
-    at ([xshift=1.5cm, yshift=-0.85cm]current page.west)
-    {Автор 1 · Автор 2 · Автор 3 · Автор 4};
-
   \node[anchor=west, text=Muted, font=\ttfamily\fontsize{8.5}{11}\selectfont]
-    at ([xshift=1.5cm, yshift=-1.55cm]current page.west)
+    at ([xshift=1.5cm, yshift=-0.85cm]current page.west)
     {github.com/slavikovics/Demography};
 \end{tikzpicture}
 \end{frame}
