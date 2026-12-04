@@ -4,7 +4,7 @@ TEX = xelatex -interaction=nonstopmode -halt-on-error
 
 all: main.pdf
 
-main.pdf: main.tex theme.tex slides/01_intro_arch.tex slides/02_math_models.tex slides/03_ui_results.tex
+main.pdf: main.tex theme.tex slides/01_intro_arch.tex slides/02_math_models.tex slides/03_screenshots.tex slides/04_results_end.tex
 	$(TEX) main.tex
 	$(TEX) main.tex
 

@@ -1,0 +1,175 @@
+% ============================================================================
+% SLIDES 22-25: Applied Findings, QA/Testing, Summary & Clean Closing Slide
+% ============================================================================
+
+% --- SLIDE 22: Applied Demographic Findings ---
+\begin{frame}{Прикладные результаты демографического анализа}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.24\linewidth}
+    \statitem{8,66 млн}{Прогноз ETS (2035)}{$[8{,}60;\, 8{,}72]$ млн ($-4{,}7\%$)}
+  \end{column}
+  \begin{column}{0.24\linewidth}
+    \statitem{+192 тыс.}{Сценарий +20\%}{эффект роста рождаемости}
+  \end{column}
+  \begin{column}{0.24\linewidth}
+    \statitem{80,4\%}{Урбанизация 2035}{рост с 78,9\% в 2025 г.}
+  \end{column}
+  \begin{column}{0.24\linewidth}
+    \statitem{2,2$\times$}{Разрыв старения}{18,5\% vs 40,5\% по районам}
+  \end{column}
+\end{columns}
+
+\vspace{6pt}
+\noindent\tikz\draw[Hairline, line width=0.6pt](0,0)--(\linewidth,0);
+\vspace{5pt}
+
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.51\linewidth}
+    \subhead{Прогнозы численности Беларуси на 2035 г.}
+    \vspace{4pt}
+    \begin{tikzpicture}[x=0.33cm, y=0.54cm]
+      \foreach \y/\lbl/\val/\w/\col in {%
+        5/{Факт 2025 (Белстат)}/{9,08 млн}/8.0/Ink,%
+        4/{Linear (OLS)}/{8,93 млн}/6.9/AmberMuted,%
+        3/{ETS (лучший)}/{8,66 млн}/4.9/TealMuted,%
+        2/{Когорт. +20\% рожд.}/{8,66 млн}/4.9/GreenMuted,%
+        1/{Prophet}/{8,54 млн}/4.0/Accent,%
+        0/{Когорт. базовый}/{8,46 млн}/3.4/Muted%
+      } {
+        \node[anchor=east, font=\fontsize{7.2}{8.8}\selectfont, text=Body] at (0, \y) {\lbl};
+        \fill[\col!85, rounded corners=1.5pt] (0.25, \y-0.22) rectangle (0.25+\w, \y+0.22);
+        \node[anchor=west, font=\fontsize{7.2}{8.8}\selectfont\bfseries, text=\col] at (0.4+\w, \y) {\val};
+      }
+    \end{tikzpicture}
+  \end{column}
+
+  \begin{column}{0.46\linewidth}
+    \subhead{Контраст старения районов (2025 г.)}
+    \vspace{3pt}
+    \setlength{\tabcolsep}{4pt}
+    \renewcommand{\arraystretch}{1.12}
+    {\fontsize{7.5}{9.5}\selectfont
+    \begin{tabular}{@{}lrrr@{}}
+      \toprule
+      \textbf{Район} & \textbf{Старше, \%} & \textbf{Нагрузка} & \textbf{Город, \%} \\
+      \midrule
+      Минский & \color{GreenMuted}\textbf{18,5\%} & 59,6 & 9,9\% \\
+      Брестский & \color{GreenMuted}20,7\% & 66,8 & 88,6\% \\
+      \midrule
+      Ушачский & \color{AmberMuted}36,2\% & 101,1 & 50,9\% \\
+      Зельвенский & \color{AmberMuted}37,2\% & 102,2 & 50,2\% \\
+      Свислочский & \color{RedMuted}\textbf{40,5\%} & \textbf{113,2} & 53,2\% \\
+      \bottomrule
+    \end{tabular}}
+    \par\vspace{4pt}
+    {\fontsize{7.0}{9}\selectfont\color{Muted}В стареющих сельских районах на 100 трудоспособных приходится свыше 100 нетрудоспособных.}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% --- SLIDE 23: Security, Testing & CI/CD ---
+\begin{frame}{Безопасность, тестирование и развёртывание}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.31\linewidth}
+    \subhead{Безопасность и БД}
+    \begin{itemize}
+      \item Параметризованные SQL-запросы (\texttt{?}) и whitelist таблиц.
+      \item MCP-сервер работает строго в режиме \texttt{read-only} (\texttt{SELECT / WITH}).
+      \item Валидация API через Pydantic и корректные HTTP-статусы.
+      \item Потокобезопасная запись SQLite (\texttt{WAL}).
+    \end{itemize}
+  \end{column}
+
+  \begin{column}{0.32\linewidth}
+    \subhead{66 автотестов}
+    \begin{itemize}
+      \item \textbf{46 тестов бэкенда и MCP (\texttt{pytest}):} REST API, парсер, слияние городов, реконсиляция прогнозов, когортная и структурная модели, MCP-инструменты.
+      \item \textbf{20 тестов фронтенда (\texttt{Vitest}):} роутер, URL-состояние, графики, пирамида, легенда, сравнение, ползунки.
+    \end{itemize}
+  \end{column}
+
+  \begin{column}{0.31\linewidth}
+    \subhead{Сборка и Docker CI}
+    \begin{itemize}
+      \item Миграция фронтенда с CRA на \textbf{Vite + Vitest} (сборка за \textbf{2,6 с}).
+      \item \textbf{GitHub Actions (\texttt{ci.yml}):} прогон всех 66 тестов и сборки на каждый PR.
+      \item \textbf{Docker Compose:} 3 сервиса с healthcheck-ами + профиль \texttt{belstat-sync}.
+    \end{itemize}
+  \end{column}
+\end{columns}
+
+\vspace{8pt}
+\noindent\tikz\draw[Hairline, line width=0.6pt](0,0)--(\linewidth,0);
+\vspace{6pt}
+
+\centering
+\begin{tikzpicture}[
+  cistep/.style={draw=Border, fill=Tint, rounded corners=3pt, line width=0.7pt,
+               inner xsep=6.5pt, inner ysep=4.5pt, font=\fontsize{7.4}{9}\selectfont\bfseries, text=Ink},
+  arr/.style={-{Stealth[length=4.2pt]}, line width=0.85pt, draw=Accent}
+]
+  \node[cistep] (s1) {Git Push / PR};
+  \node[cistep, right=0.42cm of s1] (s2) {\texttt{pytest} (46)};
+  \node[cistep, right=0.42cm of s2] (s3) {\texttt{vitest} (20)};
+  \node[cistep, right=0.42cm of s3] (s4) {\texttt{vite build} (2,6 с)};
+  \node[cistep, right=0.42cm of s4, fill=Ink, draw=Ink, text=white] (s5) {Docker Compose};
+  \draw[arr] (s1)--(s2); \draw[arr] (s2)--(s3); \draw[arr] (s3)--(s4); \draw[arr] (s4)--(s5);
+\end{tikzpicture}
+\end{frame}
+
+% --- SLIDE 24: Summary & Future Work ---
+\begin{frame}{Основные результаты и направления развития}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.49\linewidth}
+    \subhead{Выполненные задачи}
+    \vspace{3pt}
+    \begin{itemize}
+      \item Собрана и очищена БД \texttt{440 тыс.} записей Белстата (\texttt{2010–2025}), обеспечено полное геопокрытие \textbf{119/119 территорий}.
+      \item Реализованы и валидированы 3 модели прогноза (\texttt{ETS} — MAPE \textbf{1,17\%}), когортные сценарии и структурный прогноз до 2035 г.
+      \item Создано двуязычное веб-приложение на \texttt{React + Vite + Leaflet} с маршрутизацией, полноэкранной аналитикой, сравнением и таблицей.
+      \item Развёрнут персональный ИИ-ассистент на базе ReAct и \textbf{11 read-only MCP-инструментов} с потоковым SSE и привязкой к карте.
+      \item Настроены 66 автотестов, GitHub Actions CI и Docker Compose.
+    \end{itemize}
+  \end{column}
+
+  \begin{column}{0.02\linewidth}
+    \centering
+    \tikz\draw[Hairline, line width=0.6pt](0,0)--(0,5.6cm);
+  \end{column}
+
+  \begin{column}{0.47\linewidth}
+    \subhead{Направления дальнейшего развития}
+    \vspace{3pt}
+    \begin{itemize}
+      \item \textbf{Иерархическая реконсиляция прогнозов (MinT / Bottom-Up):} точное согласование прогнозов районов, областей и республики.
+      \item \textbf{Слой областей (ADM1 GeoJSON):} переключение детализации карты между районами и областями.
+      \item \textbf{Мини-графики в чате:} автоматическая визуализация временных рядов и рейтингов прямо в ответах ИИ-ассистента.
+      \item \textbf{Эксплуатация:} Nginx reverse-proxy с единой точкой входа и кэшированием GET-запросов, тёмная тема интерфейса.
+    \end{itemize}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% --- SLIDE 25: Clean Restrained Closing Slide ---
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \fill[Canvas] (current page.south west) rectangle (current page.north east);
+  \fill[Ink] (current page.north west) rectangle ([xshift=0.35cm]current page.south west);
+  \fill[Accent] ([xshift=0.35cm]current page.north west) rectangle ([xshift=0.43cm]current page.south west);
+
+  \node[anchor=west, text=Ink, font=\fontsize{28}{32}\selectfont\bfseries]
+    at ([xshift=1.5cm, yshift=0.9cm]current page.west) {Спасибо за внимание!};
+
+  \draw[Hairline, line width=0.8pt]
+    ([xshift=1.5cm, yshift=-0.1cm]current page.west) --
+    ([xshift=14.4cm, yshift=-0.1cm]current page.west);
+
+  \node[anchor=west, text=Body, font=\fontsize{10.5}{15}\selectfont]
+    at ([xshift=1.5cm, yshift=-0.85cm]current page.west)
+    {Автор 1 · Автор 2 · Автор 3 · Автор 4};
+
+  \node[anchor=west, text=Muted, font=\ttfamily\fontsize{8.5}{11}\selectfont]
+    at ([xshift=1.5cm, yshift=-1.55cm]current page.west)
+    {github.com/slavikovics/Demography};
+\end{tikzpicture}
+\end{frame}
