@@ -3,16 +3,6 @@ import Markdown, { copyText } from './Markdown';
 import ToolCallCard, { extractMapTerritoriesFromMessage } from './ToolCallCard';
 import { textOf } from './useChat';
 
-function Avatar() {
-  return (
-    <span className="avatar" aria-hidden="true">
-      <svg width="18" height="18" viewBox="0 0 20 20" focusable="false">
-        <path d="M4 5.5A2.5 2.5 0 016.5 3h7A2.5 2.5 0 0116 5.5v5A2.5 2.5 0 0113.5 13H9l-3.5 3v-3A2.5 2.5 0 014 10.5v-5z" fill="#fff" />
-      </svg>
-    </span>
-  );
-}
-
 function ReasoningBlock({ t, text, live }) {
   const [open, setOpen] = useState(false);
   return (
@@ -127,7 +117,6 @@ function ChatMessage({
 
   return (
     <div className="msg msg--assistant">
-      <Avatar />
       <div className="msg__body">
         {parts.map((part, index) => {
           if (part.type === 'reasoning') {

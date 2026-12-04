@@ -5,23 +5,6 @@ import { MODELS } from './config';
 import { buildIndicatorOptions } from './indicators';
 import './Header.css';
 
-function BrandMark() {
-  return (
-    <svg className="brand__mark" width="34" height="34" viewBox="0 0 34 34" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id="brand-gradient" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#4299e1" />
-          <stop offset="1" stopColor="#38b2ac" />
-        </linearGradient>
-      </defs>
-      <rect width="34" height="34" rx="9" fill="url(#brand-gradient)" />
-      <rect x="7" y="17" width="4.5" height="10" rx="1.4" fill="#fff" opacity="0.9" />
-      <rect x="14.75" y="11" width="4.5" height="16" rx="1.4" fill="#fff" />
-      <rect x="22.5" y="6" width="4.5" height="21" rx="1.4" fill="#fff" opacity="0.9" />
-    </svg>
-  );
-}
-
 function ExternalIcon() {
   return (
     <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
@@ -76,7 +59,6 @@ export default function Header({
   return (
     <header className="app-header">
       <div className="brand">
-        <BrandMark />
         <div className="brand__text">
           <h1 className="brand__title">{t('app.title')}</h1>
           <p className="brand__subtitle">{t('app.subtitle')}</p>
