@@ -265,11 +265,10 @@
 .data-table th.col-id .th-button { justify-content: flex-end; }
 .col-compare { width: 56px; text-align: center; white-space: nowrap; }
 
-/* align value column header with numeric values */
+/* full-width clickable header aligned over the value column */
 .data-table th.col-value .th-button {
-  width: 98px;
-  justify-content: flex-end;
-  padding-right: 0;
+  width: 100%;
+  justify-content: flex-start;
 }
 
 .value-cell { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -361,5 +360,5 @@
   .data-table th.col-compare { padding: 9px 6px; }
   .value-cell__bar { display: none; }
   .value-cell { justify-content: flex-end; }
-  .data-table th.col-value .th-button { width: 100%; padding-right: 8px; }
+  .data-table th.col-value .th-button { justify-content: flex-end; }
 }
