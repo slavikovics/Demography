@@ -2,12 +2,12 @@ import csv
 import io
 import logging
 import os
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from data_storage.database import DemographyDatabase
 from forecasts.cohort_projection import run_cohort_projection
@@ -138,6 +138,7 @@ class MetadataResponse(BaseModel):
     model_metrics: List[ModelMetric]
     has_age_data: bool = False
     has_urban_rural_data: bool = False
+    derived_available_years: Dict[str, List[int]] = Field(default_factory=dict)
 
 
 class TerritoriesResponse(BaseModel):
@@ -483,7 +484,13 @@ def create_app(
     async def get_indicators():
         return {
             "indicators": [
-                {"code": code, "key": key, "name_ru": name_ru, "name_en": name_en}
+                {
+                    "code": code,
+                    "key": key,
+                    "name_ru": name_ru,
+                    "name_en": name_en,
+                    "available_years": db.get_indicator_all_years(code),
+                }
                 for code, (key, name_ru, name_en) in INDICATORS.items()
             ]
         }
@@ -499,9 +506,16 @@ def create_app(
         if indicator_code not in INDICATORS:
             raise HTTPException(status_code=404, detail=f"Unknown indicator {indicator_code}")
         try:
-            rows = db.get_indicator_by_year(indicator_code, year, model)
-            if not rows and model != "historical":
-                rows = db.get_indicator_by_year(indicator_code, year, "historical")
+            hist_rows = db.get_indicator_by_year(indicator_code, year, "historical")
+            if model == "historical":
+                rows = hist_rows
+            elif hist_rows:
+                by_tid = {row[0]: row for row in hist_rows}
+                for row in db.get_indicator_by_year(indicator_code, year, model):
+                    by_tid.setdefault(row[0], row)
+                rows = [by_tid[tid] for tid in sorted(by_tid)]
+            else:
+                rows = db.get_indicator_by_year(indicator_code, year, model)
             if not rows:
                 raise HTTPException(
                     status_code=404,
@@ -530,12 +544,27 @@ def create_app(
         if indicator_code not in INDICATORS:
             raise HTTPException(status_code=404, detail=f"Unknown indicator {indicator_code}")
         try:
-            rows = db.get_indicator_table(
-                indicator_code, year, model, sort_by, sorting_direction
+            hist_rows = db.get_indicator_table(
+                indicator_code, year, "historical", sort_by, sorting_direction
             )
-            if not rows and model != "historical":
+            if model == "historical":
+                rows = hist_rows
+            elif hist_rows:
+                by_tid = {row[0]: row for row in hist_rows}
+                for row in db.get_indicator_table(
+                    indicator_code, year, model, sort_by, sorting_direction
+                ):
+                    by_tid.setdefault(row[0], row)
+                key_idx = {"id": 0, "name_ru": 1, "name_en": 2, "value": 3}[sort_by]
+                reverse = (sorting_direction or "asc").lower() == "desc"
+                rows = sorted(
+                    by_tid.values(),
+                    key=lambda r: (r[key_idx] is None, r[key_idx]),
+                    reverse=reverse,
+                )
+            else:
                 rows = db.get_indicator_table(
-                    indicator_code, year, "historical", sort_by, sorting_direction
+                    indicator_code, year, model, sort_by, sorting_direction
                 )
             if not rows:
                 raise HTTPException(

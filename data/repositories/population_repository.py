@@ -2,6 +2,10 @@ import logging
 import sqlite3
 from typing import Dict, List, Optional, Tuple
 
+from forecasts.structural_forecast import (
+    estimate_historical_working_groups,
+    get_structural_forecasts,
+)
 from repositories.territory_repository import (
     COUNTRY_ID,
     MERGED_REGIONAL_CITY_IDS,
@@ -768,6 +772,15 @@ class PopulationRepository:
             if hist_row and hist_row[1] is not None
             else DEFAULT_MAX_HISTORICAL_YEAR
         )
+        all_years = list(range(min_year, max_year + 1)) if max_year >= min_year else []
+        derived_available_years = {
+            "population": all_years,
+            "growth_pct": [y for y in all_years if y > min_year],
+            "urban_share": all_years if has_ur else [],
+            "over_working_share": all_years if has_age else [],
+            "dependency_ratio": all_years if has_age else [],
+        }
+
         return {
             "min_year": min_year,
             "max_historical_year": max_hist_year,
@@ -778,6 +791,7 @@ class PopulationRepository:
             "model_metrics": metrics,
             "has_age_data": has_age,
             "has_urban_rural_data": has_ur,
+            "derived_available_years": derived_available_years,
         }
 
     def get_population_table_fields(self) -> List[str]:
@@ -987,6 +1001,22 @@ class PopulationRepository:
                 params.extend([prev_year, prev_model, ALL_AGE, ALL_AREA])
                 raw_rows = cursor.execute(query, params).fetchall()
 
+            estimated_working: Dict[int, Tuple[int, int, int]] = {}
+            if resolved_model == "historical":
+                missing_working_ids = [
+                    row[0] for row in raw_rows if row[11] is None and row[4]
+                ]
+                if missing_working_ids:
+                    estimated_working = estimate_historical_working_groups(
+                        conn, year, missing_working_ids, level=level
+                    )
+
+        structural_forecasts = (
+            get_structural_forecasts(self.db_path)
+            if resolved_model != "historical"
+            else None
+        )
+
         search_lower = search.strip().lower() if search else None
         enriched = []
         for row in raw_rows:
@@ -1039,6 +1069,9 @@ class PopulationRepository:
             u_work = int(under_working) if under_working is not None else None
             w_age = int(working_age) if working_age is not None else None
             o_work = int(over_working) if over_working is not None else None
+            if w_age is None and tid in estimated_working:
+                u_work, w_age, o_work = estimated_working[tid]
+
             over_working_share = (
                 round((o_work / people_val) * 100.0, 2)
                 if o_work is not None and people_val > 0
@@ -1049,6 +1082,17 @@ class PopulationRepository:
                 if w_age and w_age > 0 and (u_work is not None or o_work is not None)
                 else None
             )
+
+            if structural_forecasts is not None:
+                if urban_share is None:
+                    urban_share = structural_forecasts["urban"].get((tid, year))
+                if over_working_share is None or dependency_ratio is None:
+                    age_pair = structural_forecasts["age"].get((tid, year))
+                    if age_pair is not None:
+                        if over_working_share is None:
+                            over_working_share = age_pair[0]
+                        if dependency_ratio is None:
+                            dependency_ratio = age_pair[1]
 
             enriched.append(
                 {
