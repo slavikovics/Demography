@@ -3,6 +3,9 @@
   --slate-800: #2d3748;
   --blue-500: #4299e1;
   --teal-500: #38b2ac;
+  --accent-gradient: linear-gradient(135deg, var(--blue-500), var(--teal-500));
+  --header-gradient: linear-gradient(135deg, var(--navy-900) 0%, var(--slate-800) 100%);
+  --surface-subtle: #f8fafc;
   --purple-500: #667eea;
   --purple-700: #764ba2;
   --orange-400: #ed8936;
