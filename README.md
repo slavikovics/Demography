@@ -2,7 +2,7 @@
 
 Interactive demographic analytics platform for the Republic of Belarus (`2010–2035`): district-level Belstat statistics, age & urban/rural breakdowns, statistical & cohort-component projections, side-by-side district comparison, and an MCP-backed AI chat assistant.
 
-![Map Overview](./images/map.png)
+![Map Overview](./presentation/screenshots/01_map_main.png)
 
 ## Features
 
@@ -28,20 +28,19 @@ Interactive demographic analytics platform for the Republic of Belarus (`2010–
 ## Screenshots
 
 ### Age Pyramid & Working-Age Structure
-![Age Pyramid](./images/pyramid.png)
+![Age Pyramid](./presentation/screenshots/06_territory_age.png)
 
 ### Interactive Cohort-Component Scenario
-![Cohort Scenario](./images/scenario.png)
+![Cohort Scenario](./presentation/screenshots/04_scenario.png)
 
 ### Side-by-Side District Comparison
-![District Comparison](./images/compare.png)
+![District Comparison](./presentation/screenshots/08_compare.png)
 
 ### Data Table & Filters
-![Table](./images/table.png)
+![Table](./presentation/screenshots/09_table.png)
 
 ### AI Chat with MCP Tools & Map Links
-![Chat — MCP Tools](./images/chat_1.png)
-![Chat — Answer and Map Chips](./images/chat_2.png)
+![AI chat comparing population change and age structure across districts](./presentation/screenshots/10_chat.png)
 
 ---
 
