@@ -46,6 +46,7 @@ function DistrictLayer({
     rafId: null,
     pendingX: 0,
     pendingY: 0,
+    containerRect: null,
     hoveredFeature: null,
     hoveredLayer: null,
   });
@@ -116,6 +117,18 @@ function DistrictLayer({
     tip.titleEl = titleEl;
     tip.valueEl = valueEl;
 
+    const refreshRect = () => {
+      tip.containerRect = container.getBoundingClientRect();
+    };
+    refreshRect();
+
+    const onContainerMouseMove = (event) => {
+      if (!tip.hoveredFeature) return;
+      const rect = tip.containerRect || container.getBoundingClientRect();
+      tip.containerRect = rect;
+      scheduleTooltipPosition(event.clientX - rect.left, event.clientY - rect.top);
+    };
+
     const onMapMoveOrZoom = () => {
       tip.hoveredFeature = null;
       if (tip.hoveredLayer && tip.hoveredLayer.feature) {
@@ -125,15 +138,22 @@ function DistrictLayer({
       hideTooltip();
     };
 
+    container.addEventListener('mousemove', onContainerMouseMove, { passive: true });
+    window.addEventListener('resize', refreshRect, { passive: true });
     map.on('movestart zoomstart', onMapMoveOrZoom);
+    map.on('resize', refreshRect);
 
     return () => {
+      container.removeEventListener('mousemove', onContainerMouseMove);
+      window.removeEventListener('resize', refreshRect);
       map.off('movestart zoomstart', onMapMoveOrZoom);
+      map.off('resize', refreshRect);
       hideTooltip();
       el.remove();
       tip.el = null;
       tip.titleEl = null;
       tip.valueEl = null;
+      tip.containerRect = null;
     };
   }, [map]);
 
@@ -179,11 +199,6 @@ function DistrictLayer({
         }
         if (tip.el && tip.titleEl?.textContent) {
           tip.el.classList.add('is-visible');
-        }
-      },
-      mousemove: (event) => {
-        if (tooltipRef.current.hoveredFeature === feature && event.containerPoint) {
-          scheduleTooltipPosition(event.containerPoint.x, event.containerPoint.y);
         }
       },
       mouseout: (event) => {
