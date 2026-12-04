@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import TerritoryDemographicsBody from '../TerritoryDemographicsBody';
 import {
   BELARUS_ID,
@@ -48,7 +48,7 @@ export default function TerritoryPage({
   const indicatorMeta = !derivedMode ? indicators.find((item) => item.code === indicator) : null;
 
   const extData = useIndicatorValues(!derivedMode ? indicator : null, year, model);
-  const mapSummary = useMapSummary(derivedMode && indicator !== POPULATION, year, model, 'district');
+  const mapSummary = useMapSummary(derivedMode && indicator !== POPULATION, year, model, 'all');
   const signed = isSigned(indicator);
 
   const regionIds = useMemo(
@@ -102,6 +102,17 @@ export default function TerritoryPage({
   }, [isRepublic, territoryId, districtNameById, regions, language, t]);
 
   const isDistrictOnMap = districtNameById?.has(territoryId);
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        onBackToMap(isDistrictOnMap ? territoryId : null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onBackToMap, isDistrictOnMap, territoryId]);
+
   const yearsList = useMemo(
     () => Array.from({ length: Math.max(1, maxYear - minYear + 1) }, (_, i) => minYear + i),
     [minYear, maxYear]

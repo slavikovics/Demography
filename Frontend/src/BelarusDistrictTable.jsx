@@ -92,6 +92,9 @@ function BelarusDistrictTable({
     : `${apiUrl}/indicators/${indicator}/table/?year=${year}&model=${model}&sort_by=id&sorting_direction=asc`;
 
   const table = useFetchJson(tableUrl);
+  const countrySummary = useFetchJson(
+    derivedMode ? `${apiUrl}/map/summary/?year=${year}&model=${model}&level=all` : null
+  );
   const interesting = useFetchJson(
     populationMode
       ? `${apiUrl}/population_table/interesting_data?year=${year}&model=${model}&level=${level}`
@@ -99,7 +102,12 @@ function BelarusDistrictTable({
   );
 
   const allRows = useMemo(() => normalizeRows(table.data, indicator), [table.data, indicator]);
-  const republic = useMemo(() => allRows.find(isRepublic), [allRows]);
+  const republic = useMemo(() => {
+    const direct = allRows.find(isRepublic);
+    if (direct) return direct;
+    if (!derivedMode || !countrySummary.data) return undefined;
+    return normalizeRows(countrySummary.data, indicator).find(isRepublic);
+  }, [allRows, derivedMode, countrySummary.data, indicator]);
   const rows = useMemo(
     () => allRows.filter((row) => !isRepublic(row) && row.value !== null && row.value !== undefined),
     [allRows]

@@ -73,9 +73,10 @@ describe('CompareBar & territory links', () => {
     ]);
   });
 
-  test('ComparePage shows empty prompt with <2 districts and lets user pick a district', () => {
+  test('ComparePage shows empty prompt with <2 districts, picks a district, and exits on Escape', () => {
     const names = new Map([[919071, 'г. Минск'], [919205, 'Глусский район']]);
     const onAdd = vi.fn();
+    const onBack = vi.fn();
     render(
       <ComparePage
         t={t}
@@ -88,12 +89,15 @@ describe('CompareBar & territory links', () => {
         onAdd={onAdd}
         onRemove={() => {}}
         onClear={() => {}}
-        onBack={() => {}}
+        onBack={onBack}
       />
     );
     expect(screen.getByText(/Выберите от 2 до 4 районов/)).toBeInTheDocument();
     const select = screen.getByRole('combobox', { name: /Добавить район/ });
     fireEvent.change(select, { target: { value: '919205' } });
     expect(onAdd).toHaveBeenCalledWith(919205);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onBack).toHaveBeenCalledTimes(1);
   });
 });

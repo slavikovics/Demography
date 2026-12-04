@@ -59,7 +59,7 @@ export default function BelarusDistrictMap({
   const indicatorMeta = !derivedMode ? indicators.find((item) => item.code === indicator) : null;
 
   const extData = useIndicatorValues(!derivedMode ? indicator : null, year, model);
-  const mapSummary = useMapSummary(derivedMode, year, model, 'district');
+  const mapSummary = useMapSummary(derivedMode, year, model, 'all');
   const signed = isSigned(indicator);
 
   const featureById = useMemo(() => {

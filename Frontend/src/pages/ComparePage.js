@@ -120,6 +120,16 @@ export default function ComparePage({
     [minYear, maxYear]
   );
 
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        onBack();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onBack]);
+
   return (
     <div className="full-page compare-page">
       <div className="full-page__container">
