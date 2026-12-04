@@ -31,7 +31,7 @@
   % 4 Authors
   \node[anchor=north west, text=Ink, font=\fontsize{10}{14}\selectfont, text width=12cm]
     at ([xshift=1.35cm, yshift=-5.55cm]current page.north west) {%
-      {\bfseries Автор 1 · Автор 2 · Автор 3 · Автор 4}\\[4pt]
+      {\bfseries \authorOne{} · \authorTwo{} · \authorThree{} · \authorFour{}}\\[4pt]
       {\fontsize{8.5}{11}\selectfont\color{Muted}Минск, 2026}%
     };
 
@@ -126,16 +126,16 @@
     \setlength{\tabcolsep}{3.5pt}
     \renewcommand{\arraystretch}{1.18}
     {\fontsize{7.4}{9.5}\selectfont
-    \begin{tabular}{@{}lccc@{}}
-      \toprule
+    \begin{tabular}{|l|c|c|c|}
+      \hline
       \textbf{Критерий} & \textbf{Белстат} & \textbf{UN/WB} & \textbf{Платформа} \\
-      \midrule
-      119 районов (ADM2) & \color{GreenMuted}\textbf{Да} & \color{Muted}Нет & \color{Accent}\textbf{119/119} \\
-      Интерактивная карта & \color{Muted}Нет & \color{Muted}Страны & \color{Accent}\textbf{19 метрик} \\
-      Прогнозы и бэктест & \color{Muted}Нет & \color{Muted}Страны & \color{Accent}\textbf{3 модели} \\
-      Когортные сценарии & \color{Muted}Нет & \color{Muted}Нет & \color{Accent}\textbf{17 когорт} \\
+      \hline
+      119 районов (ADM2) & \color{GreenMuted}\textbf{Да} & \color{Muted}Нет & \color{Accent}\textbf{119/119} \\ \hline
+      Интерактивная карта & \color{Muted}Нет & \color{Muted}Страны & \color{Accent}\textbf{19 метрик} \\ \hline
+      Прогнозы и бэктест & \color{Muted}Нет & \color{Muted}Страны & \color{Accent}\textbf{3 модели} \\ \hline
+      Когортные сценарии & \color{Muted}Нет & \color{Muted}Нет & \color{Accent}\textbf{17 когорт} \\ \hline
       ИИ-ассистент на БД & \color{Muted}Нет & \color{Muted}Нет & \color{Accent}\textbf{11 tools} \\
-      \bottomrule
+      \hline
     \end{tabular}}
   \end{column}
 
@@ -152,24 +152,24 @@
   \end{column}
 \end{columns}
 
-\vspace{4pt}
+\vspace{0pt}
 \noindent\tikz\draw[Hairline, line width=0.6pt](0,0)--(\linewidth,0);
-\vspace{3pt}
+\vspace{1pt}
 
 \subhead{Распределение зон ответственности (4 автора)}
 \vspace{1pt}
 \begin{columns}[T,onlytextwidth]
   \begin{column}{0.24\linewidth}
-    {\fontsize{7.5}{9.6}\selectfont\textbf{\color{Ink}Автор 1} · {\color{Accent}Данные и ГИС}\par\vspace{1.5pt}\color{Muted}ETL Белстата, БД SQLite WAL, очистка, 119 полигонов}
+    {\fontsize{7.5}{9.6}\selectfont\textbf{\color{Ink}\authorOne{}} · {\color{Accent}Данные и ГИС}\par\vspace{1.5pt}\color{Muted}ETL Белстата, БД SQLite WAL, очистка, 119 полигонов}
   \end{column}
   \begin{column}{0.24\linewidth}
-    {\fontsize{7.5}{9.6}\selectfont\textbf{\color{Ink}Автор 2} · {\color{Accent}Модели}\par\vspace{1.5pt}\color{Muted}МНК, ETS, Prophet, бэктест, когорты, структурный прогноз}
+    {\fontsize{7.5}{9.6}\selectfont\textbf{\color{Ink}\authorTwo{}} · {\color{Accent}Модели}\par\vspace{1.5pt}\color{Muted}МНК, ETS, Prophet, бэктест, когорты, структурный прогноз}
   \end{column}
   \begin{column}{0.24\linewidth}
-    {\fontsize{7.5}{9.6}\selectfont\textbf{\color{Ink}Автор 3} · {\color{Accent}Веб-платформа}\par\vspace{1.5pt}\color{Muted}FastAPI, React + Vite, Leaflet, маршруты, сравнение, таблица}
+    {\fontsize{7.5}{9.6}\selectfont\textbf{\color{Ink}\authorThree{}} · {\color{Accent}Веб-платформа}\par\vspace{1.5pt}\color{Muted}FastAPI, React + Vite, Leaflet, маршруты, сравнение, таблица}
   \end{column}
   \begin{column}{0.24\linewidth}
-    {\fontsize{7.5}{9.6}\selectfont\textbf{\color{Ink}Автор 4} · {\color{Accent}ИИ и CI}\par\vspace{1.5pt}\color{Muted}ReAct-агент, 11 MCP tools, SSE-чат, 66 тестов, Docker}
+    {\fontsize{7.5}{9.6}\selectfont\textbf{\color{Ink}\authorFour{}} · {\color{Accent}ИИ и CI}\par\vspace{1.5pt}\color{Muted}ReAct-агент, 11 MCP tools, SSE-чат, 66 тестов, Docker}
   \end{column}
 \end{columns}
 \end{frame}
@@ -249,6 +249,9 @@
   \draw[arr, draw=Body] (belstat.west) -- node[lbl, above=3pt, pos=0.42]{ETL \texttt{prepare.py}} ([yshift=0.33cm]be.east);
   \draw[biarr, draw=Accent] ([yshift=-0.38cm]be.east) -- node[lbl, sloped, above=3pt]{HTTPS API} (llm.west);
 \end{tikzpicture}
+
+\vspace{2pt}
+{\fontsize{7.4}{9.5}\selectfont\color{Body}\raggedright Frontend обращается к Backend по REST и SSE; Backend владеет единственным соединением на запись в SQLite (WAL), прогнозы и когорты считаются на сервере. Агент обращается к данным только через MCP-сервер с read-only доступом; Белстат используется как источник при ETL-синхронизации.\par}
 \end{frame}
 
 % --- SLIDE 5: Data Collection, Cleaning & Geospatial Layer ---

@@ -7,9 +7,9 @@
 \begin{frame}{Модель 1: линейная регрессия (МНК / OLS)}
 \subhead{Постановка задачи}
 {\fontsize{8.5}{11.5}\selectfont
-Для каждой территории $r \in \{1,\dots,119\}$ и пола $g \in \{M, F\}$ задан годовой ряд численности $\{y_t\}_{t=2010}^{2025}$ ($n=16$). Требуется построить прогноз на $2026\text{–}2035$ гг. ($h = 1,\dots,10$) с 80\%-м прогнозным интервалом ($z = 1{,}28$).}
+Для каждой территории $r \in \{1,\dots,119\}$ и пола $g \in \{M, F\}$ задан годовой ряд численности $\{y_t\}_{t=2010}^{2025}$ ($n=16$). Требуется построить прогноз на $2026\text{–}2035$ гг. ($h = 1,\dots,10$) с 80\%-м прогнозным интервалом ($z = 1{,}28$). Коэффициенты $\beta_0,\beta_1$ подбираются так, чтобы минимизировать сумму квадратов отклонений факта от прямой; $\text{SE}_t$ — стандартная ошибка прогноза, растущая с горизонтом.}
 
-\vspace{6pt}
+\vspace{1pt}
 \eqblock{%
   Линейная аппроксимация тренда методом наименьших квадратов:
   $$\hat{y}_t = \beta_1 t + \beta_0, \qquad \hat{y}_t^{+} = \max(0,\, \hat{y}_t).$$
@@ -17,7 +17,7 @@
   $$[L_t, U_t] = \bigl[\max(0,\; \hat{y}_t - 1{,}28\cdot \text{SE}_t),\;\; \hat{y}_t + 1{,}28\cdot \text{SE}_t\bigr].$$
 }
 
-\vspace{4pt}
+\vspace{0pt}
 \begin{columns}[T,onlytextwidth]
   \begin{column}{0.48\linewidth}
     \subhead{Преимущества}
@@ -39,7 +39,7 @@
 % --- SLIDE 8: Math Model 2 — Holt's Damped Exponential Smoothing (ETS) ---
 \begin{frame}{Модель 2: экспоненциальное сглаживание Хольта (ETS)}
 \noindent{\fontsize{8.2}{11}\selectfont
-Модель $\text{ETS}(A, A_d, N)$ разделяет ряд на текущий уровень $\ell_t$ и сглаженный тренд $b_t$ с коэффициентом затухания $\phi \in (0, 1)$, оцениваемым по методу максимального правдоподобия.}
+Модель $\text{ETS}(A, A_d, N)$ разделяет ряд на текущий уровень $\ell_t$ и сглаженный тренд $b_t$ с коэффициентом затухания $\phi \in (0, 1)$, оцениваемым по методу максимального правдоподобия. Параметры $\alpha$ и $\beta$ задают скорость обновления уровня и тренда: чем они больше, тем сильнее модель реагирует на последние наблюдения. Прогноз строится рекуррентно от последнего наблюдаемого года $T = 2025$.}
 
 \vspace{4pt}
 \eqblock{%
@@ -74,7 +74,7 @@
   \begin{column}{0.48\linewidth}
     \subhead{Кусочно-линейный тренд с изломами}
     {\fontsize{8.2}{11}\selectfont
-    Сезонные компоненты отключены (годовые наблюдения); тренд допускает смену наклона:}
+    Сезонные компоненты отключены (годовые наблюдения); тренд допускает смену наклона в точках излома $\Delta k_t$ ($m_t$ — смещение):}
     \eqblock{%
       $$y(t) = (k + \Delta k_t)\,t + m_t + \varepsilon_t$$
       {\fontsize{7.6}{9.5}\selectfont\color{Muted}Регуляризация сдвигов $\Delta k_t$ априором Лапласа ($\tau = 0{,}05$).}
@@ -149,21 +149,23 @@
     \text{RMSE} = \sqrt{\frac{1}{N}\sum_{i=1}^{N}(\hat{y}_i - y_i)^2}.$$
 }
 
+\vspace{1pt}
+{\fontsize{7.8}{10}\selectfont\color{Body}Здесь $\hat{y}_i$ — прогноз, $y_i$ — фактическая численность. MAE показывает среднюю ошибку в людях, MAPE — в процентах (удобна для сравнения районов разного размера), RMSE сильнее штрафует за редкие крупные промахи.}\par
 \vspace{5pt}
 \subhead{Итоговое сравнение точности (\texttt{model\_metrics})}
 \vspace{2pt}
 \setlength{\tabcolsep}{5pt}
 \renewcommand{\arraystretch}{1.28}
 {\fontsize{8.1}{10.5}\selectfont
-\begin{tabular}{@{}lrrrl@{}}
-  \toprule
+\begin{tabular}{|l|r|r|r|l|}
+  \hline
   \textbf{Модель прогнозирования} & \textbf{MAPE} & \textbf{MAE, чел.} & \textbf{RMSE, чел.} & \textbf{Вывод} \\
-  \midrule
+  \hline
   \rowcolor{AccentSoft}
-  \textbf{Exponential Smoothing (ETS)} & \textbf{1,17\%} & \textbf{1 259} & \textbf{5 538} & \color{GreenMuted}\textbf{Лучшая модель} \\
-  Prophet & 1,35\% & 1 812 & 8 613 & Точнее на изломах \\
+  \textbf{Exponential Smoothing (ETS)} & \textbf{1,17\%} & \textbf{1 259} & \textbf{5 538} & \color{GreenMuted}\textbf{Лучшая модель} \\ \hline
+  Prophet & 1,35\% & 1 812 & 8 613 & Точнее на изломах \\ \hline
   Линейная регрессия (МНК) & 1,98\% & 4 396 & 20 845 & Базовый ориентир \\
-  \bottomrule
+  \hline
 \end{tabular}}
 
 \vspace{6pt}

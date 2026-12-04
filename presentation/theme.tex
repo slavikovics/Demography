@@ -63,12 +63,6 @@
   \begin{tikzpicture}[remember picture, overlay]
     \node[anchor=west, text=Ink, font=\fontsize{12.2}{14.5}\selectfont\bfseries]
       at ([xshift=0.75cm, yshift=-0.48cm]current page.north west) {\insertframetitle};
-    \draw[Hairline, line width=0.6pt]
-      ([xshift=0.75cm, yshift=-0.82cm]current page.north west) --
-      ([xshift=-0.75cm, yshift=-0.82cm]current page.north east);
-    \draw[Accent, line width=1.4pt]
-      ([xshift=0.75cm, yshift=-0.82cm]current page.north west) --
-      ([xshift=2.15cm, yshift=-0.82cm]current page.north west);
   \end{tikzpicture}%
   \vbox to 0.90cm{}%
 }
