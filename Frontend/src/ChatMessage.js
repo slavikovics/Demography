@@ -41,6 +41,7 @@ function TypingDots({ label }) {
 }
 
 const shortModel = (model) => (model || '').replace(/^~?[^/]+\//, '');
+const VISIBLE_TERRITORY_CHIPS = 5;
 
 function ChatMessage({
   t,
@@ -55,6 +56,7 @@ function ChatMessage({
   onRetry,
 }) {
   const [copied, setCopied] = useState(false);
+  const [showAllTerritories, setShowAllTerritories] = useState(false);
 
   const linkedTerritories = useMemo(
     () => extractMapTerritoriesFromMessage(message, districtNameById),
@@ -72,9 +74,49 @@ function ChatMessage({
   const parts = message.parts || [];
   const streaming = message.status === 'streaming';
   const lastPart = parts[parts.length - 1];
+  const lastTextIndex = parts.reduce((acc, part, idx) => (part.type === 'text' ? idx : acc), -1);
   const waiting = streaming && (!lastPart || (lastPart.type === 'tool' && lastPart.status !== 'running'));
   const answer = textOf(message);
   const { meta } = message;
+
+  const visibleTerritories = showAllTerritories
+    ? linkedTerritories
+    : linkedTerritories.slice(0, VISIBLE_TERRITORY_CHIPS);
+  const hiddenTerritoryCount = linkedTerritories.length - visibleTerritories.length;
+
+  const territoriesBlock = !streaming && onSelectTerritory && linkedTerritories.length > 0 ? (
+    <div className="msg__territories">
+      <span className="msg__territories-label">{t('chat.openOnMap')}</span>
+      {visibleTerritories.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          className="territory-chip"
+          onClick={() => onSelectTerritory(item.id)}
+        >
+          {item.name}
+        </button>
+      ))}
+      {hiddenTerritoryCount > 0 && (
+        <button
+          type="button"
+          className="territory-chip territory-chip--more"
+          onClick={() => setShowAllTerritories(true)}
+        >
+          +{hiddenTerritoryCount}
+        </button>
+      )}
+    </div>
+  ) : null;
+
+  const metaParts = [
+    meta?.model ? shortModel(meta.model) : null,
+    meta?.usage?.total_tokens
+      ? t('chat.meta.tokens', { n: meta.usage.total_tokens.toLocaleString(language === 'english' ? 'en-US' : 'ru-RU') })
+      : null,
+    meta?.durationMs ? t('chat.meta.seconds', { n: (meta.durationMs / 1000).toFixed(1) }) : null,
+    meta?.iterations > 1 ? t('chat.meta.steps', { n: meta.iterations }) : null,
+  ].filter(Boolean);
 
   const onCopy = async () => {
     if (await copyText(answer)) {
@@ -99,6 +141,7 @@ function ChatMessage({
             <div className="msg__text" key={index}>
               <Markdown text={part.text} t={t} />
               {isTail && <span className="cursor" aria-hidden="true" />}
+              {index === lastTextIndex && territoriesBlock}
             </div>
           );
         })}
@@ -113,35 +156,12 @@ function ChatMessage({
         )}
         {message.status === 'stopped' && <div className="msg__stopped">{t('chat.stopped')}</div>}
 
-        {!streaming && onSelectTerritory && linkedTerritories.length > 0 && (
-          <div className="msg__territories">
-            <span className="msg__territories-label">{t('chat.openOnMap')}</span>
-            {linkedTerritories.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="territory-chip"
-                onClick={() => onSelectTerritory(item.id)}
-              >
-                <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-                  <path
-                    d="M8 1.5a4.5 4.5 0 00-4.5 4.5c0 3.3 4.5 8.5 4.5 8.5s4.5-5.2 4.5-8.5A4.5 4.5 0 008 1.5zm0 6.2a1.7 1.7 0 110-3.4 1.7 1.7 0 010 3.4z"
-                    fill="currentColor"
-                  />
-                </svg>
-                {item.name}
-              </button>
-            ))}
-          </div>
-        )}
+        {lastTextIndex === -1 && territoriesBlock}
 
         {!streaming && (answer || meta?.model) && (
           <div className="msg__footer">
-            <span className="msg__meta">
-              {meta?.model && <span title={meta.model}>{shortModel(meta.model)}</span>}
-              {meta?.usage?.total_tokens ? <span>{t('chat.meta.tokens', { n: meta.usage.total_tokens.toLocaleString(language === 'english' ? 'en-US' : 'ru-RU') })}</span> : null}
-              {meta?.durationMs ? <span>{t('chat.meta.seconds', { n: (meta.durationMs / 1000).toFixed(1) })}</span> : null}
-              {meta?.iterations > 1 ? <span>{t('chat.meta.steps', { n: meta.iterations })}</span> : null}
+            <span className="msg__meta" title={[meta?.model, ...metaParts.slice(1)].filter(Boolean).join(' · ')}>
+              {metaParts.join(' · ')}
             </span>
             <span className="msg__actions">
               {answer && <button type="button" className="link-button" onClick={onCopy}>{copied ? t('chat.copied') : t('chat.copy')}</button>}

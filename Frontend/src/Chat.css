@@ -218,10 +218,33 @@
 
 .msg__stopped { font-size: 0.78rem; font-style: italic; color: var(--text-muted); }
 
-.msg__footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 0 4px; }
-.msg__meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.7rem; color: var(--text-soft); }
-.msg__meta span:not(:last-child)::after { content: '·'; margin-left: 12px; color: #cbd5e0; }
-.msg__actions { display: flex; gap: 14px; }
+.msg__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: nowrap;
+  padding: 0 4px;
+  min-height: 22px;
+}
+
+.msg__meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.68rem;
+  color: var(--text-soft);
+}
+
+.msg__actions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
 
 /* ====================== рассуждения ====================== */
 
@@ -544,12 +567,14 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  margin-top: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
 }
 
 .msg__territories-label {
   font-size: 0.72rem;
-  color: var(--text-soft, #64748b);
+  color: var(--text-muted);
   font-weight: 600;
 }
 
@@ -557,21 +582,27 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  border: 1px solid #c7d2fe;
-  background: #eef2ff;
-  color: #3730a3;
+  border: 1px solid #d6e4f5;
+  background: #f8fafc;
+  color: #2c5282;
   border-radius: 999px;
   padding: 3px 10px;
   font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .territory-chip:hover {
-  background: #e0e7ff;
-  border-color: #6366f1;
-  transform: translateY(-1px);
+  background: #ebf8ff;
+  border-color: var(--blue-500);
+  color: var(--navy-900);
+}
+
+.territory-chip--more {
+  background: #fff;
+  color: var(--text-muted);
+  border-color: var(--border);
 }
 
 /* ====================== адаптивность ====================== */
