@@ -266,7 +266,8 @@ export default function ComparePage({
                     selectedYear={year}
                     maxHistoricalYear={maxHistoricalYear}
                     isRelative={isRelative}
-                    height={260}
+                    width={960}
+                    height={280}
                     t={t}
                   />
                 )}

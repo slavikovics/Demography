@@ -22,13 +22,13 @@ export default function TimeSeriesChart({
   selectedYear,
   maxHistoricalYear = 2025,
   isRelative = false,
+  width = 420,
+  height = 200,
   t,
 }) {
   const [hoveredYear, setHoveredYear] = useState(null);
 
-  const width = 420;
-  const height = 200;
-  const pad = { top: 14, right: 14, bottom: 26, left: 46 };
+  const pad = { top: 14, right: 16, bottom: 26, left: 48 };
   const innerW = width - pad.left - pad.right;
   const innerH = height - pad.top - pad.bottom;
 

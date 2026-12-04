@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
  * Horizontal two-sided SVG population pyramid (Males left, Females right).
  * Expects cohorts ordered from youngest (0-4) to oldest (80+).
  */
-export default function AgePyramidChart({ cohorts, t }) {
+export default function AgePyramidChart({ cohorts, t, wide = false }) {
   const [hoveredIdx, setHoveredIdx] = useState(null);
 
   const ordered = useMemo(() => [...(cohorts || [])].reverse(), [cohorts]);
@@ -26,12 +26,12 @@ export default function AgePyramidChart({ cohorts, t }) {
     return <div className="empty-note">{t('panel.noBreakdown')}</div>;
   }
 
-  const rowH = 14;
-  const barH = 10;
-  const padTop = 18;
+  const rowH = wide ? 17 : 14;
+  const barH = wide ? 12 : 10;
+  const padTop = 20;
   const padBottom = 10;
-  const labelW = 42;
-  const sideW = 165;
+  const labelW = wide ? 54 : 42;
+  const sideW = wide ? 290 : 165;
   const width = sideW * 2 + labelW;
   const height = padTop + ordered.length * rowH + padBottom;
   const centerLeft = sideW;

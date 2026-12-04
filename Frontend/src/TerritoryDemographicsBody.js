@@ -317,6 +317,8 @@ export default function TerritoryDemographicsBody({
                   seriesList={popSeries}
                   selectedYear={year}
                   maxHistoricalYear={maxHistoricalYear}
+                  width={isFull ? 760 : 420}
+                  height={isFull ? 250 : 200}
                   t={t}
                 />
 
@@ -446,7 +448,7 @@ export default function TerritoryDemographicsBody({
             {!demographics.loading && demoData?.age_pyramid?.length > 0 && (
               <div className={isFull ? 'demographics-card' : undefined}>
                 <div className="section-label">{t('panel.agePyramid')}</div>
-                <AgePyramidChart cohorts={demoData.age_pyramid} t={t} />
+                <AgePyramidChart cohorts={demoData.age_pyramid} wide={isFull} t={t} />
               </div>
             )}
           </div>
@@ -502,6 +504,8 @@ export default function TerritoryDemographicsBody({
                   seriesList={urbanSeries}
                   selectedYear={Math.min(year, maxHistoricalYear)}
                   maxHistoricalYear={maxHistoricalYear}
+                  width={isFull ? 960 : 420}
+                  height={isFull ? 280 : 200}
                   t={t}
                 />
               </div>
@@ -618,6 +622,8 @@ export default function TerritoryDemographicsBody({
                         seriesList={scenarioSeries}
                         selectedYear={Math.max(year, cohortData.base_year)}
                         maxHistoricalYear={cohortData.base_year}
+                        width={isFull ? 760 : 420}
+                        height={isFull ? 240 : 200}
                         t={t}
                       />
                     </div>
@@ -642,6 +648,7 @@ export default function TerritoryDemographicsBody({
                       </div>
                       <AgePyramidChart
                         cohorts={cohortData.pyramids[effectivePyramidYear]}
+                        wide={isFull}
                         t={t}
                       />
                     </div>
