@@ -192,12 +192,12 @@
 ]
   % Docker Compose boundary
   \draw[draw=Border, fill=Tint!60, rounded corners=4pt, line width=0.9pt, dashed]
-    (0.0, -2.85) rectangle (10.3, 2.85);
+    (-0.35, -2.85) rectangle (10.35, 2.85);
   \node[anchor=north west, font=\fontsize{7.9}{9.8}\selectfont\bfseries, text=Ink]
-    at (0.25, 2.73) {Docker Compose (3 сервиса и профиль синхронизации)};
+    at (-0.1, 2.73) {Docker Compose (3 сервиса и профиль синхронизации)};
 
   % Frontend service
-  \node[svc, minimum width=3.05cm, minimum height=1.9cm] (fe) at (1.78, 1.12) {%
+  \node[svc, minimum width=3.05cm, minimum height=1.9cm] (fe) at (1.82, 1.12) {%
     \textbf{\color{Ink}Веб-интерфейс (:3001)}\\[3pt]
     React 19 · Vite\\
     Leaflet · D3 · SVG\\[2pt]
