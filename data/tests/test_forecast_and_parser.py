@@ -167,3 +167,19 @@ def test_cohort_projection_responds_to_fertility_and_mortality_scenarios(tmp_pat
     # Higher fertility strictly increases 2035 population; higher mortality strictly decreases it
     assert high_fert["annual_series"][-1]["people"] > base["annual_series"][-1]["people"]
     assert high_mort["annual_series"][-1]["people"] < base["annual_series"][-1]["people"]
+
+
+def test_recover_missing_migration_records_restores_emigrants():
+    from belstat_parser.indicators import recover_missing_migration_records
+    from models.indicator_record import IndicatorRecord
+
+    records = [
+        IndicatorRecord(919225, "10101300001", 2025, 5155.0, "человек", "historical"),
+        IndicatorRecord(919225, "10101300003", 2025, -90.0, "человек", "historical"),
+    ]
+    recovered = recover_missing_migration_records(records)
+    assert recovered == 1
+    emi = [r for r in records if r.indicator_code == "10101300002"]
+    assert len(emi) == 1
+    assert emi[0].value == 5245.0
+

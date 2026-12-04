@@ -245,3 +245,69 @@ def test_demographics_pyramid_working_groups_and_urban_rural(test_db):
     assert zhlobin["urban_share"] == round((72000 / 99640) * 100.0, 2)
     assert zhlobin["dependency_ratio"] == round(((18000 + 23640) / 58000) * 100.0, 1)
 
+
+def test_indicator_by_year_prefers_historical_over_stray_forecast(test_db):
+    from models.indicator_record import IndicatorRecord
+
+    test_db.insert_indicator_records(
+        [
+            IndicatorRecord(919071, "10101300002", 2025, 78862.0, "человек", "historical"),
+            IndicatorRecord(919130, "10101300002", 2025, 1966.0, "человек", "historical"),
+            IndicatorRecord(919126, "10101300002", 2025, 4892.0, "человек", "prophet"),
+        ]
+    )
+    client = TestClient(create_app(db_instance=test_db))
+
+    resp = client.get("/indicators/10101300002/?year=2025&model=prophet")
+    assert resp.status_code == 200
+    by_tid = {r["territory_id"]: r for r in resp.json()}
+    assert set(by_tid.keys()) == {919071, 919130, 919126}
+    assert by_tid[919071]["model"] == "historical"
+    assert by_tid[919130]["model"] == "historical"
+    assert by_tid[919126]["model"] == "prophet"
+
+    inds = client.get("/indicators/").json()["indicators"]
+    emigrants = [i for i in inds if i["code"] == "10101300002"][0]
+    assert 2025 in emigrants["available_years"]
+
+
+def test_map_summary_estimates_2010_2019_working_age_and_projects_forecasts(test_db):
+    from repositories.population_repository import FIVE_YEAR_COHORTS
+
+    records = []
+    # 2022 historical with 5-year cohorts only (no explicit working-age rows) + 2024 cohorts & urban
+    for yr in (2022, 2024):
+        records.append(
+            PopulationRecord(territory_id=919130, gender="Total", people=72000, year=yr, age_group="By all age", type_of_area="Urban area", model="historical")
+        )
+        records.append(
+            PopulationRecord(territory_id=919130, gender="Total", people=27640, year=yr, age_group="By all age", type_of_area="Rural area", model="historical")
+        )
+        for cohort_name, _ in FIVE_YEAR_COHORTS:
+            records.append(
+                PopulationRecord(territory_id=919130, gender="Males", people=2800, year=yr, age_group=cohort_name, type_of_area="By all types", model="historical")
+            )
+            records.append(
+                PopulationRecord(territory_id=919130, gender="Females", people=3000, year=yr, age_group=cohort_name, type_of_area="By all types", model="historical")
+            )
+    test_db.insert_population_records(records)
+    client = TestClient(create_app(db_instance=test_db))
+
+    # Historical year without explicit working-age rows must still compute over_working_share & dependency_ratio
+    hist_summary = client.get("/map/summary/?year=2022&level=district").json()
+    zhlobin_2022 = [r for r in hist_summary if r["id"] == 919130][0]
+    assert zhlobin_2022["over_working_share"] is not None
+    assert zhlobin_2022["dependency_ratio"] is not None
+
+    # Forecast year (2025 prophet in fixture) must expose projected urban_share, over_working_share, dependency_ratio
+    fc_summary = client.get("/map/summary/?year=2025&model=prophet&level=district").json()
+    zhlobin_2025 = [r for r in fc_summary if r["id"] == 919130][0]
+    assert zhlobin_2025["urban_share"] is not None
+    assert zhlobin_2025["over_working_share"] is not None
+    assert zhlobin_2025["dependency_ratio"] is not None
+
+    meta = client.get("/metadata/").json()
+    assert 2025 in meta["derived_available_years"]["urban_share"]
+    assert 2025 in meta["derived_available_years"]["over_working_share"]
+
+
