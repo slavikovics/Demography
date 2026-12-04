@@ -1,0 +1,280 @@
+% ============================================================================
+% SLIDES 6-12: Simple, Clear Mathematical & Formal Models
+% ============================================================================
+
+% --- SLIDE 6: Math Model 1 — OLS & Damped Holt ETS ---
+\begin{frame}{Математическая модель 1: регрессия (МНК) и ETS}{Математические модели}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.485\linewidth}
+    \formulabox{1. Линейная регрессия (МНК / OLS)}{%
+      Линейный тренд по историческим годам $t \in [2010; 2025]$:
+      $$\hat{y}_t = \beta_1 t + \beta_0, \qquad \hat{y}_t \ge 0.$$
+      Доверительный интервал (80\%, $z = 1{,}28$):
+      $$[L_t, U_t] = \hat{y}_t \pm 1{,}28\cdot \text{SE}_t.$$
+      \vspace{2pt}
+      {\color{TextMuted}Простой базовый ориентир, но экстраполирует темп убыли линейно на все 10 лет.}
+    }
+  \end{column}
+  \begin{column}{0.485\linewidth}
+    \formulabox{2. Затухающий тренд Хольта ($\text{ETS}$)}{%
+      Уровень $\ell_t$ и сглаженный тренд $b_t$ с затуханием $\phi \in (0,1)$:
+      $$\ell_t = \alpha y_t + (1 - \alpha)(\ell_{t-1} + \phi b_{t-1}),$$
+      $$\hat{y}_{T+h} = \ell_T + \left(\sum_{k=1}^{h} \phi^k\right) b_T, \qquad \Delta_h = 1{,}28\,\hat{\sigma}\sqrt{h}.$$
+      \vspace{2pt}
+      {\color{TextMuted}Затухание $\phi < 1$ плавно снижает скорость падения на горизонте до 2035 г.}
+    }
+  \end{column}
+\end{columns}
+
+\vspace{6pt}
+\cardbox{Практический смысл выбора моделей для 119 территорий}{%
+  \begin{itemize}
+    \item Прогноз строится для каждой из \textbf{119 территорий} на 10 лет вперёд (\texttt{2026–2035}) с гарантией неотрицательности ($\hat{y}_t \ge 0$).
+    \item Модель $\text{ETS}(A, A_d, N)$ не допускает «обвала в ноль» малых районов и показала лучшую точность на бэктесте.
+  \end{itemize}
+}
+\end{frame}
+
+% --- SLIDE 7: Math Model 2 — Prophet & Gender Reconciliation ---
+\begin{frame}{Математическая модель 2: Prophet и реконсиляция}{Математические модели}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.49\linewidth}
+    \formulabox{3. Байесовская модель Prophet}{%
+      Кусочно-линейный тренд с точками излома (без сезонности для годовых рядов):
+      $$y(t) = (k + \Delta k_t)\,t + m_t + \varepsilon_t.$$
+      \vspace{2pt}
+      {\color{TextMuted}Сдвиги наклона $\Delta k_t$ регуляризуются априором Лапласа ($\tau = 0{,}05$), позволяя уловить ускорение убыли после 2020 г.}
+    }
+    \vspace{5pt}
+    \formulabox{4. Половая реконсиляция прогнозов}{%
+      Мужчины ($M$) и женщины ($F$) прогнозируются отдельно, а итог и границы интервала складываются:
+      $$\hat{P}^{\text{Total}}_t = \hat{P}^{(M)}_t + \hat{P}^{(F)}_t, \qquad [L, U]^{\text{Total}} = [L, U]^{(M)} + [L, U]^{(F)}.$$
+      \vspace{2pt}
+      {\color{TextMuted}Исключает расхождение между суммой полов и общей численностью в интерфейсе и таблице.}
+    }
+  \end{column}
+
+  \begin{column}{0.49\linewidth}
+    \cardbox{Прогноз Беларуси (2020–2035) и 80\%-й интервал}{%
+      \centering
+      \vspace{1pt}
+      \begin{tikzpicture}[x=0.38cm, y=2.55cm]
+        \fill[SoftBlue!55] (5, 0) rectangle (15, 1.40);
+        \draw[Border, dashed, line width=0.7pt] (5, 0) -- (5, 1.40);
+
+        \foreach \val/\lbl in {0.15/8.2, 0.55/8.6, 0.95/9.0, 1.35/9.4} {
+          \draw[BorderLight, line width=0.4pt] (0, \val) -- (15, \val);
+          \node[anchor=east, font=\fontsize{6.4}{7}\selectfont, text=TextMuted] at (-0.25, \val) {\lbl};
+        }
+        \foreach \yr/\x in {2020/0, 2025/5, 2030/10, 2035/15} {
+          \draw[Border, line width=0.5pt] (\x, 0) -- (\x, -0.04);
+          \node[anchor=north, font=\fontsize{6.4}{7}\selectfont, text=TextMuted] at (\x, -0.05) {\yr};
+        }
+        \draw[Border, line width=0.6pt] (0, 0) -- (15, 0);
+
+        \fill[Blue, opacity=0.14]
+          (5, 1.033) -- (6, 0.985) -- (8, 0.927) -- (10, 0.895) -- (12, 0.889) -- (15, 0.905) --
+          (15, 0.100) -- (12, 0.428) -- (10, 0.625) -- (8, 0.807) -- (6, 0.962) -- (5, 1.033) -- cycle;
+
+        \fill[Teal, opacity=0.22]
+          (5, 1.033) -- (6, 1.004) -- (8, 0.925) -- (10, 0.848) -- (12, 0.773) -- (15, 0.669) --
+          (15, 0.546) -- (12, 0.671) -- (10, 0.761) -- (8, 0.858) -- (6, 0.965) -- (5, 1.033) -- cycle;
+
+        \draw[Navy, line width=1.6pt]
+          (0, 1.330) -- (1, 1.253) -- (2, 1.178) -- (3, 1.128) -- (4, 1.083) -- (5, 1.033);
+
+        \draw[AccentOrange, line width=1.1pt, dashed] (5, 1.033) -- (6, 1.105) -- (10, 1.006) -- (15, 0.883);
+        \draw[Teal, line width=1.5pt, dashed] (5, 1.033) -- (6, 0.984) -- (8, 0.892) -- (10, 0.804) -- (12, 0.722) -- (15, 0.608);
+        \draw[Blue, line width=1.3pt, dashed] (5, 1.033) -- (6, 0.974) -- (8, 0.866) -- (10, 0.758) -- (12, 0.651) -- (15, 0.489);
+
+        \node[anchor=west, font=\fontsize{6.4}{8}\selectfont\bfseries, text=AccentOrange] at (10.5, 1.08) {Linear: 8.93};
+        \node[anchor=west, font=\fontsize{6.4}{8}\selectfont\bfseries, text=Teal] at (10.0, 0.56) {ETS: 8.66};
+        \node[anchor=west, font=\fontsize{6.4}{8}\selectfont\bfseries, text=Blue] at (9.4, 0.22) {Prophet: 8.54};
+      \end{tikzpicture}
+      \vspace{2pt}
+      {\fontsize{6.8}{8.8}\selectfont\color{TextMuted}Узкий коридор ETS ($\pm 61$ тыс. к 2035 г.) против широкого у Prophet ($\pm 403$ тыс.).}
+    }
+  \end{column}
+\end{columns}
+\end{frame}
+
+% --- SLIDE 8: Validation & Backtesting ---
+\begin{frame}{Валидация и бэктестинг моделей (2022–2025)}{Математические модели}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.51\linewidth}
+    \formulabox{Критерии точности (holdout 2022–2025, $N = 520$)}{%
+      Обучение на \texttt{2010–2021}, проверка на 4 контрольных годах по всем территориям:
+      $$\text{MAE} = \frac{1}{N}\sum_{i=1}^{N}|\hat{y}_i - y_i|, \qquad \text{MAPE} = \frac{100\%}{N}\sum_{i=1}^{N}\frac{|\hat{y}_i - y_i|}{y_i}.$$
+    }
+    \vspace{5pt}
+    \cardbox{Сводная таблица точности (\texttt{model\_metrics})}{%
+      \setlength{\tabcolsep}{4pt}
+      \renewcommand{\arraystretch}{1.22}
+      {\fontsize{7.4}{9.5}\selectfont
+      \begin{tabular}{@{}lrrr@{}}
+        \toprule
+        \textbf{Модель} & \textbf{MAPE} & \textbf{MAE} & \textbf{RMSE} \\
+        \midrule
+        \rowcolor{SoftTeal!70}
+        \textbf{Exp. Smoothing} \pill[AccentGreen]{Лучшая} & \textbf{1,17\%} & \textbf{1 259} & \textbf{5 538} \\
+        Prophet & 1,35\% & 1 812 & 8 613 \\
+        Линейная регрессия & 1,98\% & 4 396 & 20 845 \\
+        \bottomrule
+      \end{tabular}}
+      \vspace{3pt}
+      {\fontsize{7}{9}\selectfont\color{TextMuted}Метрики сохраняются в БД и отображаются в селекторе моделей и вкладке «Обзор».}
+    }
+  \end{column}
+  \begin{column}{0.47\linewidth}
+    \screenshotbox[5.05cm]{screenshots/03_overview_accuracy.png}{Сравнение моделей и таблица точности в интерфейсе}{Откройте /territory/699961/overview и нажмите «Сравнить модели» (видны 3 кривые и таблица MAPE/MAE/RMSE)}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% --- SLIDE 9: Math Model 3 — Cohort-Component (Survival & Migration) ---
+\begin{frame}{Математическая модель 3: когортно-компонентная (1/2)}{Математические модели}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.55\linewidth}
+    \formulabox{1. Калибровка дожития и сценарная смертность}{%
+      Население описано 17 пятилетними когортами ($0\text{–}4, \dots, 80+$) для мужчин и женщин. Базовое 5-летнее дожитие $s_i$ оценивается по переходу $2020 \to 2025$:
+      $$s_i = \frac{P_{i+1}(2025)}{P_i(2020)}, \qquad \tilde{s}_i = 1 - (1 - s_i)\cdot \lambda_m.$$
+      {\color{TextMuted}Коэффициент $\lambda_m$ масштабирует смертность в сценарии.}
+    }
+    \vspace{5pt}
+    \formulabox{2. Старение когорт и миграция (шаг $+5$ лет)}{%
+      $$P_{i+1}(t + 5) = P_i(t)\cdot \tilde{s}_i + \Delta M_{i+1}, \qquad i = 0, \dots, 14,$$
+      $$\Delta M_i = 5\cdot \overline{M}_{\text{год}}\cdot w_i \cdot \lambda_{\text{mig}}, \qquad \sum_{i=0}^{16} w_i = 1.$$
+      {\color{TextMuted}Для открытой когорты $80+$ суммируются перешедшие из $75\text{–}79$ и оставшиеся в $80+$.}
+    }
+  \end{column}
+
+  \begin{column}{0.43\linewidth}
+    \cardbox{Схема 5-летнего шага модели}{%
+      \centering
+      \vspace{2pt}
+      \begin{tikzpicture}[
+        coh/.style={draw=Navy!60, fill=SoftBlue!60, rounded corners=4pt, minimum width=2.55cm,
+                    minimum height=0.48cm, font=\fontsize{7.2}{8.5}\selectfont\bfseries, text=Navy},
+        arr/.style={-{Stealth[length=4.5pt]}, line width=0.8pt, draw=Navy!75}
+      ]
+        \node[coh, fill=SoftAmber, draw=AccentOrange] (c0) {Когорта $0\text{–}4$ (новорожд.)};
+        \node[coh, below=0.40cm of c0] (c1) {Когорты $5\text{–}9 \dots 10\text{–}14$};
+        \node[coh, fill=Pink!12, draw=Pink!65, below=0.40cm of c1] (crepr) {Репродуктивные $15\text{–}49$};
+        \node[coh, below=0.40cm of crepr] (cwork) {Зрелые $50\text{–}74$};
+        \node[coh, fill=Slate!12, draw=Slate!60, below=0.40cm of cwork] (c80) {Открытая $80+$};
+
+        \draw[arr] (c0) -- node[right, font=\fontsize{6.5}{8}\selectfont, text=Slate]{$\times \tilde{s}_0 + \Delta M$} (c1);
+        \draw[arr] (c1) -- node[right, font=\fontsize{6.5}{8}\selectfont, text=Slate]{$\times \tilde{s}_i + \Delta M$} (crepr);
+        \draw[arr] (crepr) -- node[right, font=\fontsize{6.5}{8}\selectfont, text=Slate]{$\times \tilde{s}_i + \Delta M$} (cwork);
+        \draw[arr] (cwork) -- node[right, font=\fontsize{6.5}{8}\selectfont, text=Slate]{$\times \tilde{s}_{15} + \tilde{s}_{16}$} (c80);
+
+        \draw[arr, draw=Pink, line width=1pt]
+          (crepr.west) -- ++(-0.7, 0) |- node[pos=0.25, left, font=\fontsize{6.5}{8}\selectfont\bfseries, text=Pink, align=right]{$\text{CWR}$\\$\times \lambda_f$} (c0.west);
+
+        \draw[arr, draw=Slate] (c80.east) .. controls +(0.5,0.22) and +(0.5,-0.22) .. node[right, font=\fontsize{6.4}{8}\selectfont]{$\tilde{s}_{16}$} (c80.east);
+      \end{tikzpicture}
+      \vspace{3pt}
+      {\fontsize{6.8}{8.8}\selectfont\color{TextMuted}Учитывает реальные «демографические волны» половозрастной пирамиды.}
+    }
+  \end{column}
+\end{columns}
+\end{frame}
+
+% --- SLIDE 10: Math Model 3 (Part 2) — Fertility, Interpolation & Scenarios ---
+\begin{frame}{Математическая модель 3: воспроизводство и сценарии (2/2)}{Математические модели}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.51\linewidth}
+    \formulabox{3. Рождаемость (когорта $0\text{–}4$) и интерполяция}{%
+      Число новорождённых пропорционально числу женщин $15\text{–}49$ лет ($\overline{F}_{15\text{–}49}$) и базовому отношению «дети/женщины» ($\text{CWR}$):
+      $$B_{0\text{–}4}(t+5) = \overline{F}_{15\text{–}49}\cdot \text{CWR}\cdot \lambda_f,$$
+      $$P^{(M)}_0 = 0{,}514\,B_{0\text{–}4}, \qquad P^{(F)}_0 = 0{,}486\,B_{0\text{–}4}.$$
+      Годовые значения ($k = 1\dots 4$) получаются линейной интерполяцией:
+      $$P_i(t + k) = P_i(t) + \frac{k}{5}\bigl(P_i(t+5) - P_i(t)\bigr).$$
+    }
+    \vspace{4pt}
+    \cardbox{Сценарные пресеты (Беларусь, 2035)}{%
+      \setlength{\tabcolsep}{3.5pt}
+      \renewcommand{\arraystretch}{1.15}
+      {\fontsize{7}{9}\selectfont
+      \begin{tabular}{@{}lccc@{}}
+        \toprule
+        \textbf{Сценарий} & $(\lambda_f, \lambda_m, \lambda_{\text{mig}})$ & \textbf{2035 г.} & \textbf{$\Delta$} \\
+        \midrule
+        Базовый & $(1{,}0;\, 1{,}0;\, 1{,}0)$ & 8,46 млн & — \\
+        Рост рождаемости & $(1{,}2;\, 0{,}95;\, 1{,}0)$ & \textbf{8,66 млн} & \color{AccentGreen}\textbf{+192 тыс.} \\
+        Без миграции & $(1{,}0;\, 1{,}0;\, 0{,}0)$ & 8,36 млн & \color{AccentRed}$-110$ тыс. \\
+        \bottomrule
+      \end{tabular}}
+    }
+  \end{column}
+  \begin{column}{0.47\linewidth}
+    \screenshotbox[5.1cm]{screenshots/04_scenario.png}{Интерактивная вкладка «Сценарий» с ползунками и пирамидой 2035}{Откройте /territory/699961/scenario, выберите «Рост рождаемости» или сдвиньте ползунки}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% --- SLIDE 11: Math Model 4 — Structural Metrics & Damped Urbanization ---
+\begin{frame}{Математическая модель 4: структура и урбанизация}{Математические модели}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.52\linewidth}
+    \formulabox{1. Возрастная структура и нагрузка (2010–2035)}{%
+      Группы моложе ($U$), в трудоспособном ($W$) и старше трудоспособного возраста ($O$) восстанавливаются из 17 когорт с учётом пенсионной реформы РБ ($60\text{M}/55\text{Ж} \to 63\text{M}/58\text{Ж}$):
+      $$D(t) = \frac{U(t) + O(t)}{W(t)}\cdot 100, \qquad S_{\text{over}}(t) = \frac{O(t)}{P(t)}\cdot 100\%.$$
+      {\fontsize{6.8}{8.5}\selectfont\color{AccentGreen}\textbf{Верификация (2020 г.):} отклонение от Белстата $\le 0{,}02\text{ п.п.}$}
+    }
+    \vspace{5pt}
+    \formulabox{2. Демпфированный прогноз урбанизации (2026–2035)}{%
+      Средний годовой прирост доли города $\hat{v}$ за последние 6 лет затухает с коэффициентом $0{,}88$:
+      $$u(t + 1) = \text{clip}\!\Bigl(u(t) + \hat{v}\cdot 0{,}88^{\,t - t_0},\; [0\%,\, 100\%]\Bigr).$$
+      {\color{TextMuted}Обеспечивает полную раскраску карты по структурным метрикам на всём горизонте \texttt{2010–2035}.}
+    }
+  \end{column}
+  \begin{column}{0.46\linewidth}
+    \screenshotbox[5.1cm]{screenshots/05_map_forecast_2035.png}{Прогнозная карта (2035): доля старше трудоспособного}{Откройте карту на показателе «Доля старше трудоспособного (\%)» за 2035 год}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% --- SLIDE 12: Formal Model of Intelligent Assistant (ReAct + MCP) ---
+\begin{frame}{Формальная модель ИИ-ассистента (ReAct + MCP)}{Математические модели}
+\formulabox{Агентная модель поверх реляционной БД (Grounded Generation)}{%
+  ИИ-ассистент описывается кортежем $\mathcal{A} = \langle Q,\, \mathcal{T},\, \mathcal{D},\, \pi_\theta \rangle$ (запрос, 11 read-only MCP-инструментов, БД SQLite, политика LLM). На каждом шаге $k \le K_{\max}$:
+  $$(r_k, a_k) = \pi_\theta(h_{k-1}) \;\longrightarrow\; o_k = \text{exec}(a_k, \mathcal{D}) \;\longrightarrow\; h_k = h_{k-1} \cup \{(r_k, a_k, o_k)\}.$$
+}
+
+\vspace{4pt}
+\centering
+\begin{tikzpicture}[
+  st/.style={draw=Navy!70, fill=CardBg, rounded corners=5pt, line width=0.8pt,
+             inner sep=5pt, align=center, font=\fontsize{7.2}{9}\selectfont, minimum height=1.1cm},
+  arr/.style={-{Stealth[length=4.5pt]}, line width=0.9pt, draw=Blue}
+]
+  \node[st, minimum width=2.4cm, fill=SoftBlue!70] (q) {\textbf{1. Запрос $q$}\\«Топ-5 районов\\по рождаемости»};
+  \node[st, minimum width=2.6cm, right=0.85cm of q] (llm) {\textbf{2. Политика $\pi_\theta$}\\Рассуждение $r_k$ +\\выбор $a_k \in \mathcal{T}$};
+  \node[st, minimum width=2.65cm, right=0.95cm of llm, fill=SoftTeal] (mcp) {\textbf{3. MCP-сервер}\\Валидация + SQL\\на \texttt{demography.db}};
+  \node[st, minimum width=2.6cm, right=0.95cm of mcp] (ans) {\textbf{4. Ответ + UI}\\Факты из БД +\\чипы «На карте»};
+
+  \draw[arr] (q) -- (llm);
+  \draw[arr] (llm) -- node[above=2pt, font=\fontsize{6.2}{7.5}\selectfont\bfseries, text=Navy]{MCP} (mcp);
+  \draw[arr] (mcp) -- node[above=2pt, font=\fontsize{6.2}{7.5}\selectfont\bfseries, text=Teal]{Ответ} (ans);
+  \draw[arr, draw=AccentPurple, dashed] (mcp.south) -- ++(0,-0.38) -| node[pos=0.25, below=1pt, font=\fontsize{6.4}{7.5}\selectfont\bfseries, text=AccentPurple]{Наблюдение $o_k$ (повтор до $K_{\max}$ шагов)} (llm.south);
+\end{tikzpicture}
+
+\vspace{5pt}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.49\linewidth}
+    \cardbox{11 MCP-инструментов (read-only)}{%
+      \textbf{Показатели и рейтинги:} \texttt{list\_indicators}, \texttt{search\_territories}, \texttt{get\_series}, \texttt{rank\_territories}, \texttt{compare\_years}, \texttt{region\_totals}, \texttt{territory\_profile}.\\
+      \textbf{Структура:} \texttt{get\_age\_structure}, \texttt{get\_urban\_rural}, \texttt{rank\_demographics}, \texttt{run\_sql}.
+    }
+  \end{column}
+  \begin{column}{0.49\linewidth}
+    \cardbox{Гарантии точности и безопасности}{%
+      \begin{itemize}
+        \item \textbf{Опора на факты:} все числа возвращаются из БД, исключая галлюцинации модели.
+        \item \textbf{Защита SQL:} только \texttt{SELECT/WITH}, \texttt{mode=ro}, лимиты строк и времени.
+      \end{itemize}
+    }
+  \end{column}
+\end{columns}
+\end{frame}

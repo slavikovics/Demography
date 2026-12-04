@@ -1,0 +1,209 @@
+% Custom Beamer theme matching the "Belarus Demography" application palette
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+\setotherlanguage{english}
+
+\setsansfont{Montserrat}[
+  UprightFont = * Regular,
+  BoldFont = * Bold,
+  ItalicFont = * Italic,
+  BoldItalicFont = * Bold Italic
+]
+\setmainfont{Montserrat}[
+  UprightFont = * Regular,
+  BoldFont = * Bold,
+  ItalicFont = * Italic,
+  BoldItalicFont = * Bold Italic
+]
+\setmonofont{Liberation Mono}[Scale=0.86]
+
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{colortbl}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,fit,backgrounds}
+
+% --- Color Palette (matches Frontend/src/index.css) ---
+\definecolor{Navy}{HTML}{1A365D}
+\definecolor{Slate}{HTML}{2D3748}
+\definecolor{DarkCard}{HTML}{233B5E}
+\definecolor{Blue}{HTML}{4299E1}
+\definecolor{Teal}{HTML}{38B2AC}
+\definecolor{PageBg}{HTML}{F5F7FA}
+\definecolor{CardBg}{HTML}{FFFFFF}
+\definecolor{Border}{HTML}{CBD5E1}
+\definecolor{BorderLight}{HTML}{E2E8F0}
+\definecolor{TextDark}{HTML}{1A202C}
+\definecolor{TextMuted}{HTML}{64748B}
+\definecolor{SoftBlue}{HTML}{EBF8FF}
+\definecolor{SoftTeal}{HTML}{E6FFFA}
+\definecolor{SoftAmber}{HTML}{FEF3C7}
+\definecolor{AccentOrange}{HTML}{DD6B20}
+\definecolor{AccentPurple}{HTML}{6B46C1}
+\definecolor{AccentGreen}{HTML}{15803D}
+\definecolor{AccentRed}{HTML}{C53030}
+\definecolor{Pink}{HTML}{DB2777}
+
+% --- Base Beamer Setup ---
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{background canvas}{bg=PageBg}
+\setbeamercolor{normal text}{fg=TextDark}
+\setbeamercolor{structure}{fg=Navy}
+\setbeamercolor{itemize item}{fg=Blue}
+\setbeamercolor{itemize subitem}{fg=Teal}
+\setbeamercolor{enumerate item}{fg=Navy}
+\setbeamertemplate{itemize item}{\tikz\fill[Blue] (0,0) circle (2pt);}
+\setbeamertemplate{itemize subitem}{\tikz\fill[Teal] (0,0) rectangle (3.5pt,3.5pt);}
+\setbeamersize{text margin left=0.65cm, text margin right=0.65cm}
+
+% --- Frame Title Bar ---
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip%
+  \begin{tikzpicture}[remember picture, overlay]
+    \shade[left color=Navy, right color=Slate]
+      (current page.north west) rectangle ([yshift=-0.96cm]current page.north east);
+    \shade[left color=Blue, right color=Teal]
+      ([yshift=-0.96cm]current page.north west) rectangle ([yshift=-1.01cm]current page.north east);
+    \node[anchor=west, text=white, font=\fontsize{12}{14}\selectfont\bfseries]
+      at ([xshift=0.55cm, yshift=-0.48cm]current page.north west) {\insertframetitle};
+  \end{tikzpicture}%
+  \vbox to 0.72cm{}%
+}
+
+% --- Footer ---
+\setbeamertemplate{footline}{%
+  \ifnum\value{framenumber}>1%
+  \begin{tikzpicture}[remember picture, overlay]
+    \draw[BorderLight, line width=0.5pt]
+      ([yshift=0.42cm]current page.south west) -- ([yshift=0.42cm]current page.south east);
+    \node[anchor=west, text=TextMuted, font=\fontsize{6.6}{8}\selectfont]
+      at ([xshift=0.55cm, yshift=0.20cm]current page.south west)
+      {Демография Беларуси · Интеллектуализация прикладных систем (БГУИР)};
+    \ifx\insertframesubtitle\@empty\else%
+      \node[anchor=east, text=TextMuted, font=\fontsize{6.6}{8}\selectfont\bfseries]
+        at ([xshift=-1.55cm, yshift=0.20cm]current page.south east) {\insertframesubtitle};
+    \fi%
+    \node[anchor=east, text=Navy, font=\fontsize{7}{8.5}\selectfont\bfseries]
+      at ([xshift=-0.55cm, yshift=0.20cm]current page.south east)
+      {\insertframenumber\,/\,\inserttotalframenumber};
+  \end{tikzpicture}%
+  \vbox to 0.44cm{}%
+  \fi%
+}
+
+% --- Reusable UI Components ---
+
+% White rounded card: \cardbox{Title}{Body}
+\newcommand{\cardbox}[2]{%
+  \noindent\begin{tikzpicture}
+    \node[
+      draw=BorderLight,
+      fill=CardBg,
+      rounded corners=5pt,
+      line width=0.6pt,
+      inner xsep=6.5pt,
+      inner ysep=4.8pt,
+      text width=\dimexpr\linewidth-15pt\relax,
+      align=left
+    ] {%
+      {\fontsize{8}{9.2}\selectfont\bfseries\color{Navy}#1}\par\vspace{1.8pt}%
+      {\fontsize{7.4}{9.6}\selectfont\color{TextDark}#2}%
+    };
+  \end{tikzpicture}%
+}
+
+% Accented formula card: \formulabox{Title}{Math/Text}
+\newcommand{\formulabox}[2]{%
+  \noindent\begin{tikzpicture}
+    \node[
+      draw=Blue!45,
+      fill=SoftBlue!55,
+      rounded corners=5pt,
+      line width=0.6pt,
+      inner xsep=7.5pt,
+      inner ysep=4.5pt,
+      text width=\dimexpr\linewidth-17pt\relax,
+      align=left
+    ] (fbox) {%
+      {\fontsize{7.6}{8.8}\selectfont\bfseries\color{Navy}#1}\par\vspace{1.2pt}%
+      {\fontsize{7.3}{9.4}\selectfont\color{TextDark}\abovedisplayskip=2pt\belowdisplayskip=2pt #2}%
+    };
+    \fill[Blue, rounded corners=1pt]
+      ([xshift=0.5pt, yshift=-3pt]fbox.north west) rectangle ([xshift=2.6pt, yshift=3pt]fbox.south west);
+  \end{tikzpicture}%
+}
+
+% KPI metric card: \kpicard{Big Value}{Label}{Subtext}{AccentColor}
+\newcommand{\kpicard}[4]{%
+  \noindent\begin{tikzpicture}
+    \node[
+      draw=BorderLight,
+      fill=CardBg,
+      rounded corners=5pt,
+      line width=0.6pt,
+      inner xsep=6.5pt,
+      inner ysep=5pt,
+      text width=\dimexpr\linewidth-15pt\relax,
+      align=left
+    ] (kbox) {%
+      {\fontsize{6.4}{7.5}\selectfont\bfseries\color{TextMuted}\MakeUppercase{#2}}\par\vspace{1.5pt}%
+      {\fontsize{12.5}{14}\selectfont\bfseries\color{#4}#1}\par\vspace{1pt}%
+      {\fontsize{6.6}{8.2}\selectfont\color{TextMuted}#3}%
+    };
+    \fill[#4]
+      ([xshift=5pt]kbox.north west) rectangle ([xshift=-5pt, yshift=-2pt]kbox.north east);
+  \end{tikzpicture}%
+}
+
+% Small rounded pill badge: \pill[color]{text}
+\newcommand{\pill}[2][Navy]{%
+  \tikz[baseline=(p.base)]{%
+    \node[fill=#1!12, draw=#1!35, text=#1, rounded corners=7pt,
+          inner xsep=4.5pt, inner ysep=1.2pt, font=\fontsize{6.8}{8}\selectfont\bfseries] (p) {#2};%
+  }%
+}
+
+% Screenshot container with graceful dashed placeholder if image is not yet added
+% Usage: \screenshotbox[maxHeight]{screenshots/file.png}{Caption}{Hint for capture}
+\newcommand{\screenshotbox}[4][4.8cm]{%
+  \IfFileExists{#2}{%
+    \noindent\begin{tikzpicture}
+      \node[
+        draw=Border,
+        fill=CardBg,
+        rounded corners=5pt,
+        line width=0.6pt,
+        inner sep=2.5pt
+      ] (img) {%
+        \includegraphics[width=\dimexpr\linewidth-7pt\relax, height=#1, keepaspectratio]{#2}%
+      };
+    \end{tikzpicture}%
+    \par\vspace{1pt}{\centering\fontsize{6.8}{8.2}\selectfont\color{TextMuted}#3\par}%
+  }{%
+    \noindent\begin{tikzpicture}
+      \node[
+        draw=Blue!70,
+        dashed,
+        fill=CardBg,
+        rounded corners=5pt,
+        line width=0.8pt,
+        minimum width=\dimexpr\linewidth-2pt\relax,
+        minimum height=#1,
+        text width=\dimexpr\linewidth-18pt\relax,
+        align=center,
+        inner sep=7pt
+      ] {%
+        {\fontsize{8}{9.5}\selectfont\bfseries\color{Navy}#3}\par\vspace{3pt}%
+        {\ttfamily\fontsize{7}{8.5}\selectfont\color{Blue}\detokenize{#2}}\par\vspace{3pt}%
+        {\fontsize{6.8}{9}\selectfont\color{TextMuted}#4}%
+      };
+    \end{tikzpicture}%
+  }%
+}
+
+% Compact bullet spacing
+\setlength{\leftmargini}{1.1em}
+\setlength{\itemsep}{3pt}

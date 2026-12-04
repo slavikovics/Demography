@@ -1,0 +1,320 @@
+% ============================================================================
+% SLIDES 1-5: Introduction, Context, Team Roles, Architecture & Data Layer
+% ============================================================================
+
+% --- SLIDE 1: Title Slide ---
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \shade[left color=Navy, right color=Slate]
+    (current page.south west) rectangle (current page.north east);
+  \shade[top color=Blue, bottom color=Teal]
+    (current page.north west) rectangle ([xshift=0.22cm]current page.south west);
+  \shade[left color=Blue, right color=Teal]
+    ([yshift=0.92cm]current page.south west) rectangle ([yshift=0.98cm]current page.south east);
+
+  % Course & university tag
+  \node[anchor=north west, text=SoftBlue, font=\fontsize{8}{10}\selectfont\bfseries]
+    at ([xshift=0.9cm, yshift=-0.8cm]current page.north west)
+    {БГУИР · КУРС «ИНТЕЛЛЕКТУАЛИЗАЦИЯ ПРИКЛАДНЫХ СИСТЕМ»};
+
+  % Main Title (fits cleanly on 1 line with margin before preview box)
+  \node[anchor=north west, text=white, font=\fontsize{19.5}{23}\selectfont\bfseries]
+    at ([xshift=0.9cm, yshift=-1.55cm]current page.north west)
+    {Демография Беларуси};
+
+  % Subtitle
+  \node[anchor=north west, text=SoftBlue!90, font=\fontsize{10.5}{14}\selectfont, text width=8.0cm]
+    at ([xshift=0.9cm, yshift=-2.45cm]current page.north west)
+    {Интеллектуальная аналитическая платформа, демографическое прогнозирование и персональный ИИ-ассистент};
+
+  % Key badges (proper dark-mode fill colors)
+  \node[anchor=north west] at ([xshift=0.85cm, yshift=-4.35cm]current page.north west) {%
+    \tikz{\node[fill=Blue!35!Navy, draw=Blue!80, text=white, rounded corners=9pt, inner xsep=7pt, inner ysep=3pt, font=\fontsize{7.5}{9}\selectfont\bfseries]{119 территорий};}%
+    \hspace{5pt}%
+    \tikz{\node[fill=Teal!35!Navy, draw=Teal!80, text=white, rounded corners=9pt, inner xsep=7pt, inner ysep=3pt, font=\fontsize{7.5}{9}\selectfont\bfseries]{2010–2035};}%
+    \hspace{5pt}%
+    \tikz{\node[fill=DarkCard, draw=SoftBlue!55, text=white, rounded corners=9pt, inner xsep=7pt, inner ysep=3pt, font=\fontsize{7.5}{9}\selectfont\bfseries]{Agent + 11 MCP};}%
+  };
+
+  % 4 Authors block
+  \node[anchor=south west, text=white, font=\fontsize{8.5}{12}\selectfont, text width=8.5cm]
+    at ([xshift=0.9cm, yshift=1.22cm]current page.south west) {%
+      {\bfseries Авторы (4 участника):}\\
+      {\color{SoftBlue}Автор 1 · Автор 2 · Автор 3 · Автор 4}\\[2pt]
+      {\fontsize{7.5}{9}\selectfont\color{Border}Минск, 2026}%
+    };
+
+  % Right-side preview card
+  \node[anchor=east] at ([xshift=-0.65cm, yshift=-0.1cm]current page.east) {%
+    \begin{minipage}{5.8cm}
+      \IfFileExists{screenshots/01_map_main.png}{%
+        \begin{tikzpicture}
+          \node[draw=Blue!60, fill=DarkCard, rounded corners=7pt, inner sep=3pt] {%
+            \includegraphics[width=5.6cm, height=4.6cm, keepaspectratio]{screenshots/01_map_main.png}%
+          };
+        \end{tikzpicture}%
+      }{%
+        \begin{tikzpicture}
+          \node[draw=Blue!70, dashed, fill=DarkCard, rounded corners=7pt,
+                minimum width=5.6cm, minimum height=4.1cm, text width=4.9cm, align=center, text=white] {%
+            {\fontsize{9}{11}\selectfont\bfseries Превью главной карты}\\[5pt]
+            {\ttfamily\fontsize{7.2}{9}\selectfont\color{SoftBlue}\detokenize{screenshots/01_map_main.png}}\\[4pt]
+            {\fontsize{7}{9.5}\selectfont\color{Border}Карта 119 районов, слайдер лет 2010–2035, карточка республики и превью района}%
+          };
+        \end{tikzpicture}%
+      }%
+    \end{minipage}%
+  };
+
+  % Bottom bar
+  \node[anchor=west, text=Border, font=\fontsize{7.4}{9}\selectfont]
+    at ([xshift=0.9cm, yshift=0.45cm]current page.south west)
+    {Репозиторий: github.com/slavikovics/Demography};
+  \node[anchor=east, text=SoftBlue, font=\fontsize{7.4}{9}\selectfont\bfseries]
+    at ([xshift=-0.7cm, yshift=0.45cm]current page.south east)
+    {Защита лабораторного практикума};
+\end{tikzpicture}
+\end{frame}
+
+% --- SLIDE 2: Relevance & Demographic Context ---
+\begin{frame}{Актуальность и демографический контекст}{Постановка проблемы}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.46\linewidth}
+    \begin{columns}[T,onlytextwidth]
+      \begin{column}{0.48\linewidth}
+        \kpicard{9,08 млн}{Население (2025)}{$-4{,}2\%$ к 2010 г.}{Navy}
+      \end{column}
+      \begin{column}{0.48\linewidth}
+        \kpicard{24,8\%}{Старше труд.}{нагрузка 71,3 / 100}{AccentOrange}
+      \end{column}
+    \end{columns}
+    \vspace{5pt}
+    \cardbox{Ключевые вызовы предметной области}{%
+      \begin{itemize}
+        \item \textbf{Устойчивая убыль:} за $2010\text{–}2025$ гг. население сократилось на 401 тыс. человек.
+        \item \textbf{Региональный контраст:} доля старше трудоспособного — от \textbf{18,5\%} (Минский р-н) до \textbf{40,5\%} (Свислочский р-н).
+        \item \textbf{Разрозненность данных:} портал Белстата даёт статичные таблицы без карт, прогнозов и сценариев.
+        \item \textbf{Нужен ИИ-ассистент:} ответы на сложные запросы на естественном языке с опорой на факты БД.
+      \end{itemize}
+    }
+  \end{column}
+
+  \begin{column}{0.52\linewidth}
+    \cardbox{Траектория населения Беларуси (2010–2035)}{%
+      \centering
+      \vspace{1pt}
+      \begin{tikzpicture}[x=0.26cm, y=2.5cm]
+        \fill[SoftBlue!65] (15, 0) rectangle (25, 1.32);
+        \draw[Border, dashed, line width=0.7pt] (15, 0) -- (15, 1.32);
+        \node[anchor=north east, font=\fontsize{6.4}{8}\selectfont\bfseries, text=TextMuted] at (14.6, 1.30) {Факт (Белстат)};
+        \node[anchor=north west, font=\fontsize{6.4}{8}\selectfont\bfseries, text=Blue] at (15.4, 1.30) {Прогноз};
+
+        \foreach \val/\lbl in {0.1/8.4, 0.4/8.7, 0.7/9.0, 1.0/9.3, 1.3/9.6} {
+          \draw[BorderLight, line width=0.4pt] (0, \val) -- (25, \val);
+          \node[anchor=east, font=\fontsize{6.4}{7}\selectfont, text=TextMuted] at (-0.3, \val) {\lbl};
+        }
+        \node[anchor=south west, font=\fontsize{6.3}{7}\selectfont, text=TextMuted] at (-0.4, 1.33) {млн чел.};
+
+        \foreach \yr/\x in {2010/0, 2015/5, 2020/10, 2025/15, 2030/20, 2035/25} {
+          \draw[Border, line width=0.5pt] (\x, 0) -- (\x, -0.04);
+          \node[anchor=north, font=\fontsize{6.4}{7}\selectfont, text=TextMuted] at (\x, -0.05) {\yr};
+        }
+        \draw[Border, line width=0.6pt] (0, 0) -- (25, 0);
+
+        \draw[Navy, line width=1.6pt]
+          (0, 1.184) -- (1, 1.162) -- (2, 1.147) -- (3, 1.143) -- (4, 1.149) --
+          (5, 1.161) -- (6, 1.169) -- (7, 1.159) -- (8, 1.139) -- (9, 1.120) --
+          (10, 1.080) -- (11, 1.003) -- (12, 0.928) -- (13, 0.878) -- (14, 0.833) -- (15, 0.783);
+
+        \draw[AccentOrange, line width=1.1pt, dashed] (15, 0.783) -- (16, 0.855) -- (20, 0.756) -- (25, 0.633);
+        \draw[Teal, line width=1.5pt, dashed] (15, 0.783) -- (16, 0.734) -- (18, 0.642) -- (20, 0.554) -- (22, 0.472) -- (25, 0.358);
+        \draw[Blue, line width=1.2pt, dashed] (15, 0.783) -- (16, 0.724) -- (18, 0.616) -- (20, 0.508) -- (22, 0.401) -- (25, 0.239);
+
+        \fill[Navy] (0, 1.184) circle (2pt) node[above right, font=\fontsize{6.4}{7}\selectfont\bfseries, text=Navy]{9.48};
+        \fill[Navy] (15, 0.783) circle (2.2pt) node[below left, font=\fontsize{6.4}{7}\selectfont\bfseries, text=Navy]{9.08};
+        \fill[Teal] (25, 0.358) circle (2pt) node[above left, font=\fontsize{6.4}{7}\selectfont\bfseries, text=Teal]{8.66};
+        \fill[Blue] (25, 0.239) circle (2pt) node[below left, font=\fontsize{6.4}{7}\selectfont\bfseries, text=Blue]{8.54};
+        \fill[AccentOrange] (25, 0.633) circle (2pt) node[above left, font=\fontsize{6.4}{7}\selectfont\bfseries, text=AccentOrange]{8.93};
+      \end{tikzpicture}
+      \vspace{3pt}
+      {\fontsize{6.5}{8}\selectfont
+        \tikz{\draw[Navy, line width=1.4pt](0,0)--(0.3,0);} Белстат\hspace{6pt}%
+        \tikz{\draw[Teal, line width=1.4pt, dashed](0,0)--(0.3,0);} ETS\hspace{6pt}%
+        \tikz{\draw[Blue, line width=1.2pt, dashed](0,0)--(0.3,0);} Prophet\hspace{6pt}%
+        \tikz{\draw[AccentOrange, line width=1.1pt, dashed](0,0)--(0.3,0);} Linear%
+      }
+    }
+  \end{column}
+\end{columns}
+\end{frame}
+
+% --- SLIDE 3: Analogs, Goal, Objectives & 4-Author Split ---
+\begin{frame}{Анализ аналогов, цель, задачи и роли команды}{Постановка задачи}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.52\linewidth}
+    \cardbox{Сравнение с существующими решениями}{%
+      \setlength{\tabcolsep}{3.5pt}
+      \renewcommand{\arraystretch}{1.15}
+      {\fontsize{7}{9}\selectfont
+      \begin{tabular}{@{}lccc@{}}
+        \toprule
+        \textbf{Критерий} & \textbf{Белстат} & \textbf{UN/WB} & \textbf{Система} \\
+        \midrule
+        119 районов (ADM2) & \color{AccentGreen}\textbf{Да} & \color{AccentRed}Нет & \color{AccentGreen}\textbf{119/119} \\
+        Хороплет-карта & \color{AccentRed}Нет & \color{AccentOrange}Страны & \color{AccentGreen}\textbf{19 метрик} \\
+        Прогнозы + бэктест & \color{AccentRed}Нет & \color{AccentOrange}Страны & \color{AccentGreen}\textbf{3 модели} \\
+        Когортные сценарии & \color{AccentRed}Нет & \color{AccentRed}Нет & \color{AccentGreen}\textbf{17 когорт} \\
+        ИИ-ассистент (MCP) & \color{AccentRed}Нет & \color{AccentRed}Нет & \color{AccentGreen}\textbf{11 tools} \\
+        \bottomrule
+      \end{tabular}}
+    }
+  \end{column}
+  \begin{column}{0.46\linewidth}
+    \cardbox{Цель и ключевые задачи}{%
+      \textbf{Цель:} создать интеллектуальную платформу анализа, прогноза и ИИ-диалога по демографии РБ.\par\vspace{2pt}
+      \begin{enumerate}
+        \item Автоматизировать ETL Белстата и GeoJSON (119 районов).
+        \item Построить и валидировать модели прогноза (\texttt{2026–2035}).
+        \item Реализовать когортные сценарии и структурный прогноз.
+        \item Разработать SPA и персонального ИИ-ассистента (MCP).
+      \end{enumerate}
+    }
+  \end{column}
+\end{columns}
+
+\vspace{5pt}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.238\linewidth}
+    \kpicard{Автор 1}{Данные и ГИС}{ETL Белстата, SQLite, 119 полигонов}{Navy}
+  \end{column}
+  \begin{column}{0.238\linewidth}
+    \kpicard{Автор 2}{Мат. модели}{OLS, ETS, Prophet, когорты, бэктест}{Blue}
+  \end{column}
+  \begin{column}{0.238\linewidth}
+    \kpicard{Автор 3}{Веб-платформа}{FastAPI, React+Vite, Leaflet, сравнение}{Teal}
+  \end{column}
+  \begin{column}{0.238\linewidth}
+    \kpicard{Автор 4}{ИИ-ассистент}{ReAct, 11 MCP tools, SSE-чат, CI/Docker}{AccentPurple}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% --- SLIDE 4: System Architecture ---
+\begin{frame}{Общая архитектура интеллектуальной системы}{Архитектура}
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=Navy!60, fill=CardBg, rounded corners=5pt, line width=0.8pt,
+              inner sep=5pt, align=center, font=\fontsize{7.4}{9.2}\selectfont},
+  ext/.style={draw=TextMuted, dashed, fill=PageBg, rounded corners=5pt, line width=0.7pt,
+              inner sep=4.5pt, align=center, font=\fontsize{7.2}{9}\selectfont},
+  db/.style={cylinder, shape border rotate=90, aspect=0.22, draw=Teal!90, fill=SoftTeal,
+             line width=0.8pt, minimum width=2.5cm, minimum height=1.15cm, align=center,
+             font=\fontsize{7.2}{9}\selectfont},
+  arr/.style={-{Stealth[length=4.5pt]}, line width=0.85pt, draw=Navy!80},
+  biarr/.style={{Stealth[length=4.5pt]}-{Stealth[length=4.5pt]}, line width=0.85pt, draw=Blue},
+  lbl/.style={font=\fontsize{6.3}{7.5}\selectfont\bfseries, fill=PageBg, inner sep=1.2pt, text=Slate}
+]
+  % Docker frame
+  \draw[draw=Blue!50, fill=SoftBlue!20, rounded corners=7pt, line width=0.85pt, dashed]
+    (-0.25, -2.05) rectangle (9.85, 2.05);
+  \node[anchor=north west, font=\fontsize{7}{8}\selectfont\bfseries, text=Navy]
+    at (-0.05, 1.98) {Docker Compose (3 сервиса + профиль belstat-sync)};
+
+  % Frontend
+  \node[box, minimum width=2.85cm, minimum height=1.35cm] (fe) at (1.4, 0.72) {%
+    \textbf{\color{Navy}Frontend (:3001)}\\
+    React 19 · Vite · Leaflet\\
+    {\color{TextMuted}\fontsize{6.2}{7.5}\selectfont /map · /table · /chat}\\
+    {\color{TextMuted}\fontsize{6.2}{7.5}\selectfont /territory · /compare}%
+  };
+
+  % Backend
+  \node[box, minimum width=2.95cm, minimum height=1.35cm] (be) at (6.0, 0.72) {%
+    \textbf{\color{Navy}Backend API (:5000)}\\
+    FastAPI · Uvicorn\\
+    Прогнозы и когорты\\
+    Агентный цикл (ReAct)%
+  };
+
+  % SQLite DB
+  \node[db] (db) at (2.8, -1.15) {%
+    \textbf{\color{Navy}SQLite WAL}\\
+    \texttt{demography.db}\\
+    {\fontsize{6.2}{7.5}\selectfont 440 тыс. записей}%
+  };
+
+  % MCP Server
+  \node[box, minimum width=2.9cm, minimum height=1.18cm] (mcp) at (7.95, -1.15) {%
+    \textbf{\color{Teal}MCP Server (:8000)}\\
+    FastMCP (Streamable HTTP)\\
+    11 read-only tools%
+  };
+
+  % External: Belstat
+  \node[ext, minimum width=2.75cm, minimum height=1.05cm] (belstat) at (12.15, 1.28) {%
+    \textbf{\color{Slate}Портал Белстата}\\
+    SDMX-JSON API\\
+    {\color{TextMuted}\fontsize{6.3}{7.5}\selectfont 2010–2025}%
+  };
+
+  % External: OpenRouter LLM
+  \node[ext, minimum width=2.75cm, minimum height=1.05cm] (llm) at (12.15, -0.35) {%
+    \textbf{\color{AccentPurple}OpenRouter LLM}\\
+    DeepSeek / GPT / Claude\\
+    {\color{TextMuted}\fontsize{6.3}{7.5}\selectfont Tool Calling + Reasoning}%
+  };
+
+  % Clean non-overlapping arrows
+  \draw[biarr] (fe.east) -- node[lbl, above=2pt]{REST + SSE} (be.west);
+  \draw[arr] (be.south west) -- node[lbl, left=2pt]{R/W} (db.north east);
+  \draw[biarr, draw=Teal] (be.south east) -- node[lbl, right=2pt]{MCP HTTP} (mcp.north);
+  \draw[arr, draw=Teal] (mcp.west) -- node[lbl, above=1pt]{Read-only SQL} (db.east);
+  \draw[arr, draw=Slate] (belstat.west) -- node[lbl, above=1pt]{ETL \texttt{prepare.py}} ([yshift=0.32cm]be.east);
+  \draw[biarr, draw=AccentPurple] ([yshift=-0.28cm]be.east) -- node[lbl, above=1pt, pos=0.62]{HTTPS API} (llm.west);
+\end{tikzpicture}
+
+\vspace{4pt}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.32\linewidth}
+    \cardbox{Изоляция и безопасность}{%
+      MCP-сервер подключается к SQLite в режиме \texttt{mode=ro}; запросы к БД параметризованы.
+    }
+  \end{column}
+  \begin{column}{0.32\linewidth}
+    \cardbox{Потокобезопасность WAL}{%
+      Режим \texttt{journal\_mode=WAL} позволяет параллельно обслуживать API, прогнозы и MCP.
+    }
+  \end{column}
+  \begin{column}{0.32\linewidth}
+    \cardbox{Воспроизводимый запуск}{%
+      Запуск одной командой \texttt{docker compose up --build}; offline-режим \texttt{SKIP\_BELSTAT=true}.
+    }
+  \end{column}
+\end{columns}
+\end{frame}
+
+% --- SLIDE 5: Data Engineering & GeoJSON ---
+\begin{frame}{Подсистема сбора, очистки и геопривязки данных}{Данные и ГИС}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.53\linewidth}
+    \cardbox{Объём и структура БД \texttt{demography.db}}{%
+      \begin{itemize}
+        \item \texttt{population}: \textbf{361 044} строки (\texttt{2010–2025} факт + 3 модели \texttt{2026–2035}); \textbf{21} возрастная группа $\times$ \textbf{3} типа местности.
+        \item \texttt{indicators}: \textbf{79 058} строк по \textbf{14} показателям (рождаемость, смертность, браки, разводы, миграция, плотность).
+        \item \texttt{territories} (374 записи) и \texttt{model\_metrics} (бэктест).
+      \end{itemize}
+    }
+    \vspace{4pt}
+    \cardbox{Решённые проблемы качества данных и ГИС}{%
+      \begin{itemize}
+        \item \textbf{Слияние 10 городов областного подчинения} с районами; агрегация областей без двойного учёта.
+        \item \textbf{Восстановление миграции (2025):} балансовое тождество $E = I - M_{\text{net}}$ (Бобруйск, Бобруйский р-н).
+        \item \textbf{GeoJSON 119/119:} исправлен Глусский р-н (\texttt{919205}), добавлен \textbf{Дрибинский р-н (\texttt{919207})} из OSM с подрезкой 5 соседей.
+      \end{itemize}
+    }
+  \end{column}
+  \begin{column}{0.45\linewidth}
+    \screenshotbox[5.0cm]{screenshots/02_map_dribin.png}{Полное геопокрытие: 119 территорий (вкл. Дрибинский р-н)}{Сделайте приближенный скриншот Могилёвской области с выделенным Дрибинским районом (919207)}
+  \end{column}
+\end{columns}
+\end{frame}
