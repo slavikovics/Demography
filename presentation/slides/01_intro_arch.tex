@@ -118,14 +118,14 @@
 \end{frame}
 
 % --- SLIDE 3: Analogs, Goal, Objectives & 4-Author Split ---
-\begin{frame}{Анализ аналогов, цель, задачи и роли команды}
+\begin{frame}{Анализ аналогов, цель и задачи}
 \begin{columns}[T,onlytextwidth]
-  \begin{column}{0.50\linewidth}
+  \begin{column}{0.52\linewidth}
     \subhead{Сравнение с существующими решениями}
     \vspace{2pt}
     \setlength{\tabcolsep}{3.5pt}
-    \renewcommand{\arraystretch}{1.18}
-    {\fontsize{7.4}{9.5}\selectfont
+    \renewcommand{\arraystretch}{1.35}
+    {\fontsize{8}{10.5}\selectfont
     \begin{tabular}{|l|c|c|c|}
       \hline
       \textbf{Критерий} & \textbf{Белстат} & \textbf{UN/WB} & \textbf{Платформа} \\
@@ -139,37 +139,16 @@
     \end{tabular}}
   \end{column}
 
-  \begin{column}{0.47\linewidth}
+  \begin{column}{0.45\linewidth}
     \subhead{Цель и задачи}
-    {\fontsize{7.6}{10}\selectfont
+    {\fontsize{8.6}{11.5}\selectfont
     \textbf{Цель:} создать интеллектуальную платформу анализа, прогнозирования и диалоговой работы с демографией Беларуси.\par\vspace{2pt}
-    \begin{enumerate}\setlength{\itemsep}{1.5pt}
+    \begin{enumerate}\setlength{\itemsep}{4pt}
       \item Сбор данных Белстата и покрытие GeoJSON (119 территорий).
       \item Реализация и валидация 3 моделей прогнозирования (\texttt{2026–2035}).
       \item Когортные сценарии и структурный прогноз.
       \item Веб-интерфейс и персональный ИИ-ассистент (MCP).
     \end{enumerate}}
-  \end{column}
-\end{columns}
-
-\vspace{0pt}
-\noindent\tikz\draw[Hairline, line width=0.6pt](0,0)--(\linewidth,0);
-\vspace{1pt}
-
-\subhead{Распределение зон ответственности (4 автора)}
-\vspace{1pt}
-\begin{columns}[T,onlytextwidth]
-  \begin{column}{0.24\linewidth}
-    {\fontsize{7.5}{9.6}\selectfont\textbf{\color{Ink}\authorOne{}} · {\color{Accent}Данные и ГИС}\par\vspace{1.5pt}\color{Muted}ETL Белстата, БД SQLite WAL, очистка, 119 полигонов}
-  \end{column}
-  \begin{column}{0.24\linewidth}
-    {\fontsize{7.5}{9.6}\selectfont\textbf{\color{Ink}\authorTwo{}} · {\color{Accent}Модели}\par\vspace{1.5pt}\color{Muted}МНК, ETS, Prophet, бэктест, когорты, структурный прогноз}
-  \end{column}
-  \begin{column}{0.24\linewidth}
-    {\fontsize{7.5}{9.6}\selectfont\textbf{\color{Ink}\authorThree{}} · {\color{Accent}Веб-платформа}\par\vspace{1.5pt}\color{Muted}FastAPI, React + Vite, Leaflet, маршруты, сравнение, таблица}
-  \end{column}
-  \begin{column}{0.24\linewidth}
-    {\fontsize{7.5}{9.6}\selectfont\textbf{\color{Ink}\authorFour{}} · {\color{Accent}ИИ и CI}\par\vspace{1.5pt}\color{Muted}ReAct-агент, 11 MCP tools, SSE-чат, 66 тестов, Docker}
   \end{column}
 \end{columns}
 \end{frame}
