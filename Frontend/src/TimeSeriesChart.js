@@ -10,12 +10,23 @@ const MODEL_COLORS = {
 const COMPARE_PALETTE = ['#2563eb', '#dc2626', '#16a34a', '#9333ea'];
 const PAD = { top: 14, right: 16, bottom: 26, left: 48 };
 
-function formatCompact(val, isRelative) {
+function formatCompact(val, isRelative, valueSuffix = '') {
   if (val === null || val === undefined) return '—';
-  if (isRelative) return `${val.toFixed(1)}%`;
+  if (isRelative || valueSuffix === '%') return `${val.toFixed(1)}%`;
   if (Math.abs(val) >= 1_000_000) return `${(val / 1_000_000).toFixed(2)}M`;
   if (Math.abs(val) >= 1_000) return `${Math.round(val / 1_000)}k`;
+  if (Math.abs(val) < 100 && !Number.isInteger(val)) return val.toFixed(1);
   return String(Math.round(val));
+}
+
+function formatLegendVal(pt, isRelative, valueSuffix = '') {
+  if (!pt) return '—';
+  if (isRelative) return `${pt.value.toFixed(1)}%`;
+  if (valueSuffix === '%') return `${pt.value.toFixed(1)}%`;
+  const numStr = Math.abs(pt.value) < 100 && !Number.isInteger(pt.value)
+    ? pt.value.toFixed(1)
+    : Math.round(pt.value).toLocaleString();
+  return valueSuffix ? `${numStr} ${valueSuffix}` : numStr;
 }
 
 const StaticTimeSeriesLayer = memo(function StaticTimeSeriesLayer({
@@ -24,6 +35,7 @@ const StaticTimeSeriesLayer = memo(function StaticTimeSeriesLayer({
   innerH,
   yTicks,
   xTicks,
+  zeroY,
   forecastBoundaryX,
   seriesGeometry,
 }) {
@@ -50,6 +62,17 @@ const StaticTimeSeriesLayer = memo(function StaticTimeSeriesLayer({
           </text>
         </g>
       ))}
+
+      {zeroY !== null && (
+        <line
+          x1={PAD.left}
+          x2={width - PAD.right}
+          y1={zeroY}
+          y2={zeroY}
+          stroke="#94a3b8"
+          strokeWidth="1.1"
+        />
+      )}
 
       {forecastBoundaryX !== null && (
         <>
@@ -127,6 +150,7 @@ function TimeSeriesChart({
   selectedYear,
   maxHistoricalYear = 2025,
   isRelative = false,
+  valueSuffix = '',
   width = 420,
   height = 200,
   t,
@@ -173,7 +197,7 @@ function TimeSeriesChart({
       hi = 100;
     }
     const span = hi - lo || Math.max(Math.abs(hi) * 0.1, 1);
-    const minY = Math.max(0, lo - span * 0.08);
+    const minY = lo < 0 ? lo - span * 0.08 : Math.max(0, lo - span * 0.08);
     const maxY = hi + span * 0.08;
     const minYear = allYears[0];
     const maxYear = allYears[allYears.length - 1];
@@ -185,8 +209,9 @@ function TimeSeriesChart({
 
     const yTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => {
       const val = minY + f * ySpan;
-      return { y: yScale(val), label: formatCompact(val, isRelative) };
+      return { y: yScale(val), label: formatCompact(val, isRelative, valueSuffix) };
     });
+    const zeroY = minY < 0 && maxY > 0 ? yScale(0) : null;
 
     const xTickStep = Math.max(1, Math.ceil(yearSpan / 6));
     const xTicks = allYears
@@ -247,11 +272,12 @@ function TimeSeriesChart({
       xScale,
       yTicks,
       xTicks,
+      zeroY,
       seriesGeometry,
       hoverColumns,
       forecastBoundaryX,
     };
-  }, [seriesList, isRelative, innerW, innerH, maxHistoricalYear]);
+  }, [seriesList, isRelative, valueSuffix, innerW, innerH, maxHistoricalYear]);
 
   if (!geometry) {
     return <div className="empty-note">{t('panel.trendEmpty')}</div>;
@@ -278,6 +304,7 @@ function TimeSeriesChart({
           innerH={innerH}
           yTicks={geometry.yTicks}
           xTicks={geometry.xTicks}
+          zeroY={geometry.zeroY}
           forecastBoundaryX={geometry.forecastBoundaryX}
           seriesGeometry={geometry.seriesGeometry}
         />
@@ -322,11 +349,7 @@ function TimeSeriesChart({
         <span className="chart-active-year">{activeYear}:</span>
         {geometry.seriesGeometry.map((s) => {
           const pt = s.pointByYear.get(activeYear);
-          const valText = pt
-            ? isRelative
-              ? `${pt.value.toFixed(1)}%`
-              : pt.people.toLocaleString()
-            : '—';
+          const valText = formatLegendVal(pt, isRelative, valueSuffix);
           return (
             <span key={s.key} className="chart-legend-item">
               <span className="chart-legend-swatch" style={{ backgroundColor: s.color }} />

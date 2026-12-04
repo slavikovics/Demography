@@ -94,7 +94,7 @@ export function buildUrlSearch({
   }
 
   if (activeView !== 'chat') {
-    if (activeView !== 'compare' && indicator) params.set('indicator', indicator);
+    if (indicator) params.set('indicator', indicator);
     if (typeof year === 'number' && Number.isFinite(year)) params.set('year', String(year));
     if (model) params.set('model', model);
     if (activeView === 'map' && region) params.set('region', String(region));

@@ -53,11 +53,6 @@
   max-width: 200px;
 }
 
-.header-controls--compare {
-  grid-template-columns: minmax(260px, 1.4fr) minmax(120px, 0.6fr);
-  max-width: 520px;
-}
-
 .header-nav {
   grid-area: nav;
   display: flex;

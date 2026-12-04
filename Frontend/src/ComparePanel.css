@@ -284,6 +284,17 @@
   max-width: 260px;
 }
 
+.compare-table th.compare-table__col-active {
+  color: var(--navy-900);
+  background: #ebf8ff;
+}
+
+.compare-table td.compare-table__col-active {
+  font-weight: 700;
+  color: var(--navy-900);
+  background: #f0f9ff;
+}
+
 .compare-table__name {
   font-weight: 600;
   color: #0f172a;

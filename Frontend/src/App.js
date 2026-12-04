@@ -322,6 +322,8 @@ function App() {
             maxYear={maxYear}
             maxHistoricalYear={lastYear}
             model={model}
+            indicators={indicators}
+            indicator={indicator}
             onAdd={addCompare}
             onRemove={toggleCompare}
             onClear={clearCompare}

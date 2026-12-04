@@ -2,10 +2,38 @@ import { useEffect, useMemo, useState } from 'react';
 import AgePyramidChart from '../AgePyramidChart';
 import TimeSeriesChart from '../TimeSeriesChart';
 import { COMPARE_COLORS, MAX_COMPARE } from '../ComparePanel';
-import { apiUrl, LAST_HISTORICAL_POPULATION_YEAR, MAX_YEAR, MIN_YEAR } from '../config';
-import { formatNumber, formatSigned } from '../format';
-import { useFetchJson } from '../hooks';
+import {
+  apiUrl,
+  isDerivedMetric,
+  LAST_HISTORICAL_POPULATION_YEAR,
+  MAX_YEAR,
+  MIN_YEAR,
+  POPULATION,
+} from '../config';
+import { formatNumber, formatSigned, localizeUnit } from '../format';
+import { useFetchJson, useIndicatorValues } from '../hooks';
+import {
+  derivedMetricLabel,
+  derivedMetricUnit,
+  indicatorName,
+  isSigned,
+} from '../indicators';
 import './FullPage.css';
+
+function computeGrowthSeries(points) {
+  const out = [];
+  for (let i = 1; i < points.length; i += 1) {
+    const prev = points[i - 1];
+    const curr = points[i];
+    if (prev.people > 0 && curr.year === prev.year + 1) {
+      out.push({
+        year: curr.year,
+        people: Number((((curr.people - prev.people) / prev.people) * 100).toFixed(2)),
+      });
+    }
+  }
+  return out;
+}
 
 export default function ComparePage({
   t,
@@ -18,6 +46,8 @@ export default function ComparePage({
   maxYear = MAX_YEAR,
   maxHistoricalYear = LAST_HISTORICAL_POPULATION_YEAR,
   model,
+  indicators = [],
+  indicator = POPULATION,
   onAdd,
   onRemove,
   onClear,
@@ -26,16 +56,49 @@ export default function ComparePage({
 }) {
   const [isRelative, setIsRelative] = useState(true);
   const [seriesById, setSeriesById] = useState({});
+  const [indicatorSeriesById, setIndicatorSeriesById] = useState({});
+  const [urbanSeriesById, setUrbanSeriesById] = useState({});
   const [demoById, setDemoById] = useState({});
   const [loading, setLoading] = useState(false);
+
+  const derivedMode = isDerivedMetric(indicator);
+  const indicatorMeta = !derivedMode ? indicators.find((item) => item.code === indicator) : null;
+  const signed = isSigned(indicator);
 
   const summaryUrl = compareIds.length >= 2
     ? `${apiUrl}/map/summary/?year=${year}&model=${model}&level=district`
     : null;
   const summary = useFetchJson(summaryUrl);
+  const extValues = useIndicatorValues(
+    !derivedMode && compareIds.length >= 2 ? indicator : null,
+    year,
+    model
+  );
+
+  const metricTitle = derivedMode
+    ? derivedMetricLabel(indicator, t)
+    : indicatorName(indicatorMeta, language);
+  const metricUnit = derivedMode
+    ? derivedMetricUnit(indicator, language)
+    : localizeUnit(extValues.unit, language);
+
+  // Whether the chart plots the selected indicator directly vs population fallback
+  const chartMode = !derivedMode
+    ? 'indicator'
+    : indicator === 'urban_share'
+      ? 'urban_share'
+      : indicator === 'growth_pct'
+        ? 'growth_pct'
+        : 'population';
+
+  const supportsIndexMode =
+    chartMode === 'population'
+    || (chartMode === 'indicator' && !signed && metricUnit !== '%');
+  const effectiveRelative = supportsIndexMode && isRelative;
 
   const idsKey = compareIds.join(',');
 
+  // Fetch population timeseries & demographics for compared districts
   useEffect(() => {
     if (compareIds.length === 0) {
       setSeriesById({});
@@ -81,26 +144,119 @@ export default function ComparePage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idsKey, year]);
 
+  // Fetch external indicator series or urban/rural series when selected
+  useEffect(() => {
+    if (compareIds.length === 0) {
+      setIndicatorSeriesById({});
+      setUrbanSeriesById({});
+      return undefined;
+    }
+    if (chartMode !== 'indicator' && chartMode !== 'urban_share') {
+      return undefined;
+    }
+
+    const controller = new AbortController();
+
+    if (chartMode === 'urban_share') {
+      Promise.all(
+        compareIds.map(async (id) => {
+          const res = await fetch(
+            `${apiUrl}/population/urban_rural_timeseries/?territory_id=${id}`,
+            { signal: controller.signal }
+          );
+          const rows = res.ok ? await res.json() : [];
+          return [id, rows];
+        })
+      )
+        .then((results) => {
+          const next = {};
+          results.forEach(([id, rows]) => { next[id] = rows; });
+          setUrbanSeriesById(next);
+        })
+        .catch(() => {});
+    } else {
+      Promise.all(
+        compareIds.map(async (id) => {
+          const base = `${apiUrl}/indicators/${indicator}/series/?territory_id=${id}`;
+          const [histRes, fcRes] = await Promise.all([
+            fetch(`${base}&model=historical`, { signal: controller.signal }),
+            fetch(`${base}&model=${model}`, { signal: controller.signal }),
+          ]);
+          const hist = histRes.ok ? await histRes.json() : [];
+          const fc = fcRes.ok ? await fcRes.json() : [];
+          const byYear = new Map();
+          hist.forEach((p) => {
+            if (p.value !== null && p.value !== undefined) {
+              byYear.set(p.year, { year: p.year, people: p.value });
+            }
+          });
+          fc.forEach((p) => {
+            if (p.value !== null && p.value !== undefined && !byYear.has(p.year)) {
+              byYear.set(p.year, { year: p.year, people: p.value });
+            }
+          });
+          const merged = Array.from(byYear.values()).sort((a, b) => a.year - b.year);
+          return [id, merged];
+        })
+      )
+        .then((results) => {
+          const next = {};
+          results.forEach(([id, rows]) => { next[id] = rows; });
+          setIndicatorSeriesById(next);
+        })
+        .catch(() => {});
+    }
+
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idsKey, chartMode, indicator, model]);
+
   const chartSeries = useMemo(() => (
     compareIds.map((id, idx) => {
-      const rows = seriesById[id] || [];
-      const hist = rows
-        .filter((p) => p.model === 'historical')
-        .sort((a, b) => a.year - b.year);
-      const forecast = rows
-        .filter((p) => p.model === model)
-        .sort((a, b) => a.year - b.year);
-      const combined = [...hist, ...forecast];
+      let points = [];
+      if (chartMode === 'indicator') {
+        points = indicatorSeriesById[id] || [];
+      } else if (chartMode === 'urban_share') {
+        const rows = urbanSeriesById[id] || [];
+        points = rows
+          .filter((r) => (r.urban || 0) + (r.rural || 0) > 0)
+          .map((r) => ({
+            year: r.year,
+            people: Number(((r.urban / (r.urban + r.rural)) * 100).toFixed(1)),
+          }))
+          .sort((a, b) => a.year - b.year);
+      } else {
+        const rows = seriesById[id] || [];
+        const hist = rows
+          .filter((p) => p.model === 'historical')
+          .sort((a, b) => a.year - b.year);
+        const forecast = rows
+          .filter((p) => p.model === model)
+          .sort((a, b) => a.year - b.year);
+        const combined = [...hist, ...forecast];
+        points = chartMode === 'growth_pct' ? computeGrowthSeries(combined) : combined;
+      }
+
       return {
         key: String(id),
         label: nameById.get(id) || String(id),
         color: COMPARE_COLORS[idx % COMPARE_COLORS.length],
         isPrimary: true,
         dashed: false,
-        points: combined,
+        points,
       };
     }).filter((s) => s.points.length > 0)
-  ), [compareIds, seriesById, model, nameById]);
+  ), [compareIds, chartMode, indicatorSeriesById, urbanSeriesById, seriesById, model, nameById]);
+
+  const chartTitle = chartMode === 'population'
+    ? t('panel.populationDynamics')
+    : `${metricTitle}${metricUnit && !metricTitle.includes(metricUnit) ? ` (${metricUnit})` : ''}`;
+
+  const chartValueSuffix = chartMode === 'urban_share' || chartMode === 'growth_pct'
+    ? '%'
+    : chartMode === 'indicator'
+      ? metricUnit
+      : '';
 
   const summaryById = useMemo(() => {
     const map = new Map();
@@ -130,6 +286,12 @@ export default function ComparePage({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onBack]);
 
+  const formatExtVal = (val) => {
+    if (val === null || val === undefined) return '—';
+    const fn = signed ? formatSigned : formatNumber;
+    return `${fn(val, language)}${metricUnit === '%' ? '%' : ''}`;
+  };
+
   return (
     <div className="full-page compare-page">
       <div className="full-page__container">
@@ -144,6 +306,8 @@ export default function ComparePage({
             <div className="full-page__titles">
               <h2 className="full-page__title">{t('compare.title')}</h2>
               <div className="full-page__meta">
+                <span>{metricTitle}</span>
+                <span>·</span>
                 <span>{t('common.year')}: <strong>{year}</strong></span>
                 <span>·</span>
                 <span>{t(`model.${model}`)}</span>
@@ -240,23 +404,25 @@ export default function ComparePage({
             <div className="compare-page__body">
               <section className="compare-section">
                 <div className="compare-section__head">
-                  <h3>{t('panel.populationDynamics')}</h3>
-                  <div className="area-pills">
-                    <button
-                      type="button"
-                      className={`area-pill${isRelative ? ' is-active' : ''}`}
-                      onClick={() => setIsRelative(true)}
-                    >
-                      {t('compare.modeIndex')}
-                    </button>
-                    <button
-                      type="button"
-                      className={`area-pill${!isRelative ? ' is-active' : ''}`}
-                      onClick={() => setIsRelative(false)}
-                    >
-                      {t('compare.modeAbsolute')}
-                    </button>
-                  </div>
+                  <h3>{chartTitle}</h3>
+                  {supportsIndexMode && (
+                    <div className="area-pills">
+                      <button
+                        type="button"
+                        className={`area-pill${isRelative ? ' is-active' : ''}`}
+                        onClick={() => setIsRelative(true)}
+                      >
+                        {t('compare.modeIndex')}
+                      </button>
+                      <button
+                        type="button"
+                        className={`area-pill${!isRelative ? ' is-active' : ''}`}
+                        onClick={() => setIsRelative(false)}
+                      >
+                        {t('compare.modeAbsolute')}
+                      </button>
+                    </div>
+                  )}
                 </div>
                 {loading && chartSeries.length === 0 ? (
                   <div className="skeleton skeleton--chart" />
@@ -265,7 +431,8 @@ export default function ComparePage({
                     seriesList={chartSeries}
                     selectedYear={year}
                     maxHistoricalYear={maxHistoricalYear}
-                    isRelative={isRelative}
+                    isRelative={effectiveRelative}
+                    valueSuffix={chartValueSuffix}
                     width={960}
                     height={280}
                     t={t}
@@ -280,11 +447,46 @@ export default function ComparePage({
                     <thead>
                       <tr>
                         <th scope="col" className="compare-table__col-name">{t('table.name')}</th>
-                        <th scope="col">{t('table.population')}</th>
-                        <th scope="col" title={t('indicator.growth_pct')}>{t('compare.growthPct')}</th>
-                        <th scope="col" title={t('indicator.urban_share')}>{t('table.urbanShare')}</th>
-                        <th scope="col" title={t('indicator.over_working_share')}>{t('table.overWorkingShare')}</th>
-                        <th scope="col" title={t('indicator.dependency_ratio')}>{t('table.dependencyRatio')}</th>
+                        {!derivedMode && (
+                          <th
+                            scope="col"
+                            className="compare-table__col-active"
+                            title={`${metricTitle}${metricUnit ? `, ${metricUnit}` : ''}`}
+                          >
+                            {metricTitle}
+                          </th>
+                        )}
+                        <th scope="col" className={indicator === POPULATION ? 'compare-table__col-active' : undefined}>
+                          {t('table.population')}
+                        </th>
+                        <th
+                          scope="col"
+                          className={indicator === 'growth_pct' ? 'compare-table__col-active' : undefined}
+                          title={t('indicator.growth_pct')}
+                        >
+                          {t('compare.growthPct')}
+                        </th>
+                        <th
+                          scope="col"
+                          className={indicator === 'urban_share' ? 'compare-table__col-active' : undefined}
+                          title={t('indicator.urban_share')}
+                        >
+                          {t('table.urbanShare')}
+                        </th>
+                        <th
+                          scope="col"
+                          className={indicator === 'over_working_share' ? 'compare-table__col-active' : undefined}
+                          title={t('indicator.over_working_share')}
+                        >
+                          {t('table.overWorkingShare')}
+                        </th>
+                        <th
+                          scope="col"
+                          className={indicator === 'dependency_ratio' ? 'compare-table__col-active' : undefined}
+                          title={t('indicator.dependency_ratio')}
+                        >
+                          {t('table.dependencyRatio')}
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -311,19 +513,39 @@ export default function ComparePage({
                                 )}
                               </div>
                             </td>
-                            <td data-label={t('table.population')}>
+                            {!derivedMode && (
+                              <td className="compare-table__col-active" data-label={metricTitle}>
+                                {formatExtVal(extValues.values?.[id])}
+                              </td>
+                            )}
+                            <td
+                              className={indicator === POPULATION ? 'compare-table__col-active' : undefined}
+                              data-label={t('table.population')}
+                            >
                               {row?.people != null ? formatNumber(row.people, language, 0) : '—'}
                             </td>
-                            <td data-label={t('compare.growthPct')}>
+                            <td
+                              className={indicator === 'growth_pct' ? 'compare-table__col-active' : undefined}
+                              data-label={t('compare.growthPct')}
+                            >
                               {row?.growth_pct != null ? `${formatSigned(row.growth_pct, language, 2)}%` : '—'}
                             </td>
-                            <td data-label={t('table.urbanShare')}>
+                            <td
+                              className={indicator === 'urban_share' ? 'compare-table__col-active' : undefined}
+                              data-label={t('table.urbanShare')}
+                            >
                               {row?.urban_share != null ? `${row.urban_share}%` : '—'}
                             </td>
-                            <td data-label={t('table.overWorkingShare')}>
+                            <td
+                              className={indicator === 'over_working_share' ? 'compare-table__col-active' : undefined}
+                              data-label={t('table.overWorkingShare')}
+                            >
                               {row?.over_working_share != null ? `${row.over_working_share}%` : '—'}
                             </td>
-                            <td data-label={t('table.dependencyRatio')}>
+                            <td
+                              className={indicator === 'dependency_ratio' ? 'compare-table__col-active' : undefined}
+                              data-label={t('table.dependencyRatio')}
+                            >
                               {row?.dependency_ratio != null ? row.dependency_ratio : '—'}
                             </td>
                           </tr>

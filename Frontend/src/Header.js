@@ -53,9 +53,8 @@ export default function Header({
     { value: 'chat', label: t('nav.chat') },
   ];
 
-  // на странице чата показатель и модель не нужны; на странице сравнения скрываем показатель
+  // на странице чата показатель и модель не нужны
   const chatMode = tab === 'chat';
-  const compareMode = tab === 'compare';
 
   return (
     <header className="app-header">
@@ -66,8 +65,8 @@ export default function Header({
         </div>
       </div>
 
-      <div className={`header-controls${chatMode ? ' header-controls--compact' : ''}${compareMode ? ' header-controls--compare' : ''}`}>
-        {!chatMode && !compareMode && (
+      <div className={`header-controls${chatMode ? ' header-controls--compact' : ''}`}>
+        {!chatMode && (
           <Select
             className="header-controls__indicator"
             label={t('controls.indicator')}
