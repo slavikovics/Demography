@@ -1,11 +1,10 @@
 % ============================================================================
-% SLIDES 1-6: Title, Relevance, Analogs/Roles, Full-Screen Architecture, Data
+% SLIDES 1-7: Title, Relevance, Analogs, Evolution, Architecture, Data, HeatMap
 % ============================================================================
 
-% --- SLIDE 1: Minimalist Restrained Title Slide (no gradients, no boxes) ---
+% --- SLIDE 1: Minimalist Restrained Title Slide ---
 \begin{frame}[plain]
 \begin{tikzpicture}[remember picture, overlay]
-  % Crisp white canvas with subtle flat left accent line
   \fill[Canvas] (current page.south west) rectangle (current page.north east);
 
   % Course & university
@@ -15,27 +14,27 @@
 
   % Main Title
   \node[anchor=north west, text=Ink, font=\fontsize{28}{32}\selectfont\bfseries]
-    at ([xshift=1.35cm, yshift=-2.2cm]current page.north west)
+    at ([xshift=1.35cm, yshift=-2.25cm]current page.north west)
     {Демография Беларуси};
 
   % Subtitle
-  \node[anchor=north west, text=Body, font=\fontsize{11}{15}\selectfont, text width=13.2cm]
-    at ([xshift=1.35cm, yshift=-3.35cm]current page.north west)
-    {Интеллектуальная аналитическая платформа, прогнозирование численности населения и персональный ИИ-ассистент};
+  \node[anchor=north west, text=Body, font=\fontsize{11.5}{15.5}\selectfont, text width=13.2cm]
+    at ([xshift=1.35cm, yshift=-3.4cm]current page.north west)
+    {Интеллектуальная аналитическая платформа по демографии Республики Беларусь};
 
   % Thin horizontal divider
   \draw[Hairline, line width=0.8pt]
-    ([xshift=1.35cm, yshift=-5.15cm]current page.north west) --
-    ([xshift=14.6cm, yshift=-5.15cm]current page.north west);
+    ([xshift=1.35cm, yshift=-4.75cm]current page.north west) --
+    ([xshift=14.6cm, yshift=-4.75cm]current page.north west);
 
-  % 4 Authors
-  \node[anchor=north west, text=Ink, font=\fontsize{10}{14}\selectfont, text width=12cm]
-    at ([xshift=1.35cm, yshift=-5.55cm]current page.north west) {%
-      {\bfseries \authorOne{} · \authorTwo{} · \authorThree{} · \authorFour{}}\\[4pt]
+  % 4 Authors separated by clean horizontal spacing (no mid-dots)
+  \node[anchor=north west, text=Ink, font=\fontsize{10}{14}\selectfont, text width=13.2cm]
+    at ([xshift=1.35cm, yshift=-5.15cm]current page.north west) {%
+      {\bfseries \authorOne{}\hspace{1.4em}\authorTwo{}\hspace{1.4em}\authorThree{}\hspace{1.4em}\authorFour{}}\\[5pt]
       {\fontsize{8.5}{11}\selectfont\color{Muted}Минск, 2026}%
     };
 
-  % Repository URL
+  % Repository URL (only on the title slide)
   \node[anchor=south west, text=Muted, font=\ttfamily\fontsize{8}{10}\selectfont]
     at ([xshift=1.35cm, yshift=0.85cm]current page.south west)
     {github.com/slavikovics/Demography};
@@ -63,23 +62,23 @@
       \item За 15 лет ($2010\text{–}2025$) население страны сократилось на \textbf{401 тыс. человек}.
       \item Сильная районная поляризация: доля старше трудоспособного — от \textbf{18,5\%} (Минский р-н) до \textbf{40,5\%} (Свислочский р-н).
       \item Портал Белстата публикует разрозненные таблицы без карт, прогнозов и сценарного анализа.
-      \item Нужен инструмент с единой районной аналитикой и диалоговым ИИ-доступом к БД.
+      \item Требуется единая система для аналитики демографии с ИИ-инструментами.
     \end{itemize}
   \end{column}
 
   \begin{column}{0.54\linewidth}
     \subhead{Динамика и прогнозы населения Беларуси (2010–2035)}
-    \vspace{4pt}
+    \vspace{3pt}
     \centering
-    \begin{tikzpicture}[x=0.29cm, y=2.85cm]
+    \begin{tikzpicture}[x=0.285cm, y=2.85cm]
       \fill[Tint] (15, 0) rectangle (25, 1.32);
       \draw[Border, dashed, line width=0.7pt] (15, 0) -- (15, 1.32);
       \node[anchor=north east, font=\fontsize{7}{8}\selectfont\bfseries, text=Muted] at (14.6, 1.30) {Факт (Белстат)};
       \node[anchor=north west, font=\fontsize{7}{8}\selectfont\bfseries, text=Accent] at (15.4, 1.30) {Прогноз};
 
-      \foreach \val/\lbl in {0.1/8.4, 0.4/8.7, 0.7/9.0, 1.0/9.3, 1.3/9.6} {
+      \foreach \val/\lbl in {0.1/8{,}4, 0.4/8{,}7, 0.7/9{,}0, 1.0/9{,}3, 1.3/9{,}6} {
         \draw[Hairline, line width=0.45pt] (0, \val) -- (25, \val);
-        \node[anchor=east, font=\fontsize{7}{8}\selectfont, text=Muted] at (-0.35, \val) {\lbl};
+        \node[anchor=east, font=\fontsize{7}{8}\selectfont, text=Muted] at (-0.35, \val) {$\lbl$};
       }
       \node[anchor=south west, font=\fontsize{6.8}{8}\selectfont, text=Muted] at (-0.4, 1.33) {млн чел.};
 
@@ -89,13 +88,14 @@
       }
       \draw[Border, line width=0.6pt] (0, 0) -- (25, 0);
 
-      % Real DB historical values (pop_mln - 8.3)
+      % Historical values (pop_mln - 8.3)
       \draw[Ink, line width=1.7pt]
         (0, 1.184) -- (1, 1.162) -- (2, 1.147) -- (3, 1.143) -- (4, 1.149) --
         (5, 1.161) -- (6, 1.169) -- (7, 1.159) -- (8, 1.139) -- (9, 1.120) --
         (10, 1.080) -- (11, 1.003) -- (12, 0.928) -- (13, 0.878) -- (14, 0.833) -- (15, 0.783);
 
-      \draw[AmberMuted, line width=1.1pt, dashed] (15, 0.783) -- (16, 0.855) -- (20, 0.756) -- (25, 0.633);
+      % Linear trend (straight line across 2025-2035 without artificial jump)
+      \draw[AmberMuted, line width=1.1pt, dashed] (15, 0.879) -- (20, 0.756) -- (25, 0.633);
       \draw[TealMuted, line width=1.6pt, dashed] (15, 0.783) -- (16, 0.734) -- (18, 0.642) -- (20, 0.554) -- (22, 0.472) -- (25, 0.358);
       \draw[Accent, line width=1.2pt, dashed] (15, 0.783) -- (16, 0.724) -- (18, 0.616) -- (20, 0.508) -- (22, 0.401) -- (25, 0.239);
 
@@ -106,151 +106,173 @@
       \fill[AmberMuted] (25, 0.633) circle (2pt) node[above=2pt, xshift=-8pt, font=\fontsize{7}{8}\selectfont\bfseries, text=AmberMuted]{8,93};
     \end{tikzpicture}
 
-    \vspace{6pt}
-    {\fontsize{7.2}{9}\selectfont\color{Body}%
-      \tikz{\draw[Ink, line width=1.5pt](0,0)--(0.35,0);} Белстат\hspace{9pt}%
-      \tikz{\draw[TealMuted, line width=1.5pt, dashed](0,0)--(0.35,0);} ETS\hspace{9pt}%
-      \tikz{\draw[Accent, line width=1.2pt, dashed](0,0)--(0.35,0);} Prophet\hspace{9pt}%
-      \tikz{\draw[AmberMuted, line width=1.1pt, dashed](0,0)--(0.35,0);} Linear%
+    \vspace{5pt}
+    {\fontsize{7.0}{9}\selectfont\color{Body}%
+      \tikz{\draw[Ink, line width=1.5pt](0,0)--(0.30,0);} Белстат\hspace{6pt}%
+      \tikz{\draw[TealMuted, line width=1.5pt, dashed](0,0)--(0.30,0);} Хольт\hspace{6pt}%
+      \tikz{\draw[Accent, line width=1.2pt, dashed](0,0)--(0.30,0);} Prophet\hspace{6pt}%
+      \tikz{\draw[AmberMuted, line width=1.1pt, dashed](0,0)--(0.30,0);} Линейная%
     }
   \end{column}
 \end{columns}
 \end{frame}
 
-% --- SLIDE 3: Analogs, Goal, Objectives & 4-Author Split ---
-\begin{frame}{Анализ аналогов, цель и задачи}
+% --- SLIDE 3: Analogs, Goal & Objectives (Platform Extension Focus) ---
+\begin{frame}{Анализ аналогов, цель и задачи модернизации}
 \begin{columns}[T,onlytextwidth]
-  \begin{column}{0.52\linewidth}
+  \begin{column}{0.53\linewidth}
     \subhead{Сравнение с существующими решениями}
     \vspace{2pt}
-    \setlength{\tabcolsep}{3.5pt}
+    \setlength{\tabcolsep}{3.2pt}
     \renewcommand{\arraystretch}{1.35}
-    {\fontsize{8}{10.5}\selectfont
+    {\fontsize{7.5}{9.8}\selectfont
     \begin{tabular}{|l|c|c|c|}
       \hline
-      \textbf{Критерий} & \textbf{Белстат} & \textbf{UN/WB} & \textbf{Платформа} \\
+      \textbf{Критерий} & \textbf{Белстат} & \textbf{ООН / ВБ} & \textbf{Платформа} \\
       \hline
-      119 районов (ADM2) & \color{GreenMuted}\textbf{Да} & \color{Muted}Нет & \color{Accent}\textbf{119/119} \\ \hline
-      Интерактивная карта & \color{Muted}Нет & \color{Muted}Страны & \color{Accent}\textbf{19 метрик} \\ \hline
-      Прогнозы и бэктест & \color{Muted}Нет & \color{Muted}Страны & \color{Accent}\textbf{3 модели} \\ \hline
+      Районный уровень & \color{GreenMuted}\textbf{Да} & \color{Muted}Нет & \color{Accent}\textbf{119 терр.} \\ \hline
+      Тепловая карта & \color{Muted}Нет & \color{Muted}Страны & \color{Accent}\textbf{19 метрик} \\ \hline
+      Прогнозы и точность & \color{Muted}Нет & \color{Muted}Страны & \color{Accent}\textbf{3 модели} \\ \hline
       Когортные сценарии & \color{Muted}Нет & \color{Muted}Нет & \color{Accent}\textbf{17 когорт} \\ \hline
-      ИИ-ассистент на БД & \color{Muted}Нет & \color{Muted}Нет & \color{Accent}\textbf{11 tools} \\
+      ИИ-ассистент на БД & \color{Muted}Нет & \color{Muted}Нет & \color{Accent}\textbf{11 инстр.} \\
       \hline
     \end{tabular}}
   \end{column}
 
-  \begin{column}{0.45\linewidth}
-    \subhead{Цель и задачи}
-    {\fontsize{8.6}{11.5}\selectfont
-    \textbf{Цель:} создать интеллектуальную платформу анализа, прогнозирования и диалоговой работы с демографией Беларуси.\par\vspace{2pt}
-    \begin{enumerate}\setlength{\itemsep}{4pt}
-      \item Сбор данных Белстата и покрытие GeoJSON (119 территорий).
-      \item Реализация и валидация 3 моделей прогнозирования (\texttt{2026–2035}).
-      \item Когортные сценарии и структурный прогноз.
-      \item Веб-интерфейс и персональный ИИ-ассистент (MCP).
+  \begin{column}{0.44\linewidth}
+    \subhead{Цель и задачи развития системы}
+    {\fontsize{8.1}{11}\selectfont
+    \textbf{Цель:} расширить и усовершенствовать существующую платформу по демографии Беларуси, добавив новые показатели, проверку прогнозов, сценарии и ИИ-ассистента.\par\vspace{3pt}
+    \begin{enumerate}\setlength{\itemsep}{3pt}
+      \item Добавить 14 показателей Белстата, возрастную структуру, город/село и полное покрытие карты (119 территорий).
+      \item Доработать прогнозирование (\texttt{2026–2035}): согласование по полу, интервалы и проверку точности.
+      \item Внедрить когортные сценарии и структурный прогноз.
+      \item Создать ИИ-ассистента на базе MCP, обновить интерфейс и автотесты.
     \end{enumerate}}
   \end{column}
 \end{columns}
 \end{frame}
 
-% --- SLIDE 4: Full-Screen System Architecture Diagram ---
+% --- SLIDE 4: Platform Evolution (What Existed vs What Was Added) ---
+\begin{frame}{Развитие платформы: что было и что добавлено}
+\noindent{\fontsize{8.2}{11}\selectfont
+Исходный прототип включал базовую карту населения по полу и черновые прогнозы. В ходе модернизации платформа была существенно расширена по пяти ключевым направлениям:}
+
+\vspace{5pt}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.28}
+{\fontsize{7.7}{10}\selectfont
+\begin{tabular}{|>{\raggedright\arraybackslash}p{2.35cm}|>{\raggedright\arraybackslash}p{4.3cm}|>{\raggedright\arraybackslash}p{6.6cm}|}
+  \hline
+  \textbf{Направление} & \textbf{Базовая версия} & \textbf{Результат модернизации} \\
+  \hline
+  \textbf{Данные и карта} & Только численность по полу; неполное покрытие границ районов & Добавлены \textbf{14 показателей} Белстата, 21 возрастная группа и город/село; слияние 10 городов; покрытие \textbf{119/119} \\ \hline
+  \textbf{Прогнозирование} & 3 модели без доверительных интервалов и оценки точности & Согласование по полу, 80\%-е интервалы, проверка точности на \texttt{2022–2025}, структурный прогноз до 2035 г. \\ \hline
+  \textbf{Сценарии} & Отсутствовали & Когортно-компонентная модель (17 когорт) с настройкой рождаемости, смертности и миграции \\ \hline
+  \textbf{ИИ-ассистент} & Отсутствовал & ИИ-агент и сервер MCP (11 инструментов только для чтения), потоковый чат со ссылками на карту \\ \hline
+  \textbf{Интерфейс и качество} & Базовая карта, без автотестов & Тепловая карта (19 метрик), пирамиды, сравнение 2–4 районов, таблица, \textbf{66 автотестов} и автоматическая проверка \\
+  \hline
+\end{tabular}}
+\end{frame}
+
+% --- SLIDE 5: Full-Screen System Architecture Diagram ---
 \begin{frame}{Общая архитектура системы}
 \centering
 \begin{tikzpicture}[
   svc/.style={draw=Ink!70, fill=Canvas, rounded corners=3pt, line width=0.9pt,
-              inner sep=6.5pt, align=center, font=\fontsize{8.1}{10.8}\selectfont},
+              inner sep=6pt, align=center, font=\fontsize{8.0}{10.6}\selectfont},
   ext/.style={draw=Muted, dashed, fill=Tint, rounded corners=3pt, line width=0.8pt,
-              inner sep=6pt, align=center, font=\fontsize{7.9}{10.5}\selectfont},
+              inner sep=5.5pt, align=center, font=\fontsize{7.8}{10.2}\selectfont},
   db/.style={cylinder, shape border rotate=90, aspect=0.22, draw=TealMuted, fill=Tint,
-             line width=0.95pt, minimum width=3.0cm, minimum height=1.65cm, align=center,
-             font=\fontsize{8.0}{10.5}\selectfont},
-  arr/.style={-{Stealth[length=5.2pt]}, line width=0.95pt, draw=Ink!80},
-  biarr/.style={{Stealth[length=5.2pt]}-{Stealth[length=5.2pt]}, line width=0.95pt, draw=Accent},
-  lbl/.style={font=\fontsize{7.0}{8.5}\selectfont\bfseries, fill=Canvas, inner sep=2pt, text=Body}
+             line width=0.95pt, minimum width=3.0cm, minimum height=1.62cm, align=center,
+             font=\fontsize{7.9}{10.3}\selectfont},
+  arr/.style={-{Stealth[length=5.0pt]}, line width=0.95pt, draw=Ink!80},
+  biarr/.style={{Stealth[length=5.0pt]}-{Stealth[length=5.0pt]}, line width=0.95pt, draw=Accent},
+  lbl/.style={font=\fontsize{6.9}{8.4}\selectfont\bfseries, fill=Canvas, inner sep=2pt, text=Body}
 ]
   % Docker Compose boundary
   \draw[draw=Border, fill=Tint!60, rounded corners=4pt, line width=0.9pt, dashed]
-    (0.0, -2.95) rectangle (10.3, 2.95);
-  \node[anchor=north west, font=\fontsize{8.0}{10}\selectfont\bfseries, text=Ink]
-    at (0.25, 2.82) {Docker Compose (3 сервиса + профиль \texttt{belstat-sync})};
+    (0.0, -2.85) rectangle (10.3, 2.85);
+  \node[anchor=north west, font=\fontsize{7.9}{9.8}\selectfont\bfseries, text=Ink]
+    at (0.25, 2.73) {Docker Compose (3 сервиса и профиль синхронизации)};
 
   % Frontend service
-  \node[svc, minimum width=3.0cm, minimum height=1.95cm] (fe) at (1.75, 1.15) {%
-    \textbf{\color{Ink}Frontend (:3001)}\\[3pt]
+  \node[svc, minimum width=3.05cm, minimum height=1.9cm] (fe) at (1.78, 1.12) {%
+    \textbf{\color{Ink}Веб-интерфейс (:3001)}\\[3pt]
     React 19 · Vite\\
     Leaflet · D3 · SVG\\[2pt]
-    {\color{Muted}\fontsize{7.0}{8.8}\selectfont /map · /table · /chat}\\
-    {\color{Muted}\fontsize{7.0}{8.8}\selectfont /territory · /compare}%
+    {\color{Muted}\fontsize{6.9}{8.6}\selectfont Карта · Таблица · Чат}\\
+    {\color{Muted}\fontsize{6.9}{8.6}\selectfont Территория · Сравнение}%
   };
 
   % Backend service
-  \node[svc, minimum width=3.35cm, minimum height=1.95cm] (be) at (7.35, 1.15) {%
-    \textbf{\color{Ink}Backend API (:5000)}\\[3pt]
+  \node[svc, minimum width=3.4cm, minimum height=1.9cm] (be) at (7.45, 1.12) {%
+    \textbf{\color{Ink}Серверная часть (:5000)}\\[3pt]
     FastAPI · Uvicorn\\
-    Прогнозы (OLS / ETS / Prophet)\\
-    Когорты · Агент (ReAct)%
+    Прогнозы (МНК / Хольт / Prophet)\\
+    Когорты · ИИ-агент%
   };
 
   % SQLite DB
-  \node[db] (db) at (2.10, -1.68) {%
+  \node[db] (db) at (2.10, -1.62) {%
     \textbf{\color{Ink}SQLite (WAL)}\\
-    \texttt{demography.db}\\
-    {\color{Muted}\fontsize{7.0}{8.8}\selectfont 440 тыс. записей}%
+    Реляционная БД\\
+    {\color{Muted}\fontsize{6.9}{8.6}\selectfont 440 тыс. записей}%
   };
 
   % MCP Server
-  \node[svc, draw=TealMuted, minimum width=3.45cm, minimum height=1.65cm] (mcp) at (7.35, -1.68) {%
-    \textbf{\color{TealMuted}MCP Server (:8000)}\\[3pt]
-    FastMCP (Streamable HTTP)\\
-    11 read-only инструментов\\
-    {\color{Muted}\fontsize{7.0}{8.8}\selectfont SELECT / WITH · mode=ro}%
+  \node[svc, draw=TealMuted, minimum width=3.5cm, minimum height=1.62cm] (mcp) at (7.45, -1.62) {%
+    \textbf{\color{TealMuted}Сервер MCP (:8000)}\\[3pt]
+    FastMCP (HTTP)\\
+    11 инструментов (только чтение)\\
+    {\color{Muted}\fontsize{6.9}{8.6}\selectfont Только запросы SELECT / WITH}%
   };
 
   % External: Belstat
-  \node[ext, minimum width=2.95cm, minimum height=1.55cm] (belstat) at (12.55, 1.48) {%
+  \node[ext, minimum width=3.0cm, minimum height=1.5cm] (belstat) at (12.6, 1.42) {%
     \textbf{\color{Ink}Портал Белстата}\\[2pt]
     SDMX-JSON API\\
-    {\color{Muted}\fontsize{7.0}{8.8}\selectfont 2010–2025 (119 терр.)}%
+    {\color{Muted}\fontsize{6.9}{8.6}\selectfont 2010–2025 (119 терр.)}%
   };
 
   % External: OpenRouter LLM
-  \node[ext, minimum width=2.95cm, minimum height=1.55cm] (llm) at (12.55, -1.15) {%
-    \textbf{\color{Accent}OpenRouter LLM}\\[2pt]
-    DeepSeek / GPT / Claude\\
-    {\color{Muted}\fontsize{7.0}{8.8}\selectfont Tool Calling + Reasoning}%
+  \node[ext, minimum width=3.0cm, minimum height=1.5cm] (llm) at (12.6, -1.12) {%
+    \textbf{\color{Accent}OpenRouter (LLM)}\\[2pt]
+    Языковые модели\\
+    {\color{Muted}\fontsize{6.9}{8.6}\selectfont Вызов инструментов и анализ}%
   };
 
-  % Protocol arrows (generous spacing, zero overlaps)
+  % Protocol arrows
   \draw[biarr] (fe.east) -- node[lbl, above=3pt]{REST + SSE} (be.west);
-  \draw[arr] (be.south west) -- node[lbl, sloped, above=2pt]{Read / Write (WAL)} (db.north east);
+  \draw[arr] (be.south west) -- node[lbl, sloped, above=2pt]{Чтение / запись (WAL)} (db.north east);
   \draw[biarr, draw=TealMuted] (be.south) -- node[lbl, right=3pt]{MCP HTTP} (mcp.north);
-  \draw[arr, draw=TealMuted] (mcp.west) -- node[lbl, above=3pt]{Read-only SQL} (db.east);
-  \draw[arr, draw=Body] (belstat.west) -- node[lbl, above=3pt, pos=0.42]{ETL \texttt{prepare.py}} ([yshift=0.33cm]be.east);
-  \draw[biarr, draw=Accent] ([yshift=-0.38cm]be.east) -- node[lbl, sloped, above=3pt]{HTTPS API} (llm.west);
+  \draw[arr, draw=TealMuted] (mcp.west) -- node[lbl, above=3pt]{SQL (только чтение)} (db.east);
+  \draw[arr, draw=Body] (belstat.west) -- node[lbl, above=2pt, pos=0.48, align=center]{Загрузка\\и очистка} ([yshift=0.30cm]be.east);
+  \draw[biarr, draw=Accent] ([yshift=-0.36cm]be.east) -- node[lbl, sloped, above=3pt]{HTTPS API} (llm.west);
 \end{tikzpicture}
 
 \vspace{2pt}
-{\fontsize{7.4}{9.5}\selectfont\color{Body}\raggedright Frontend обращается к Backend по REST и SSE; Backend владеет единственным соединением на запись в SQLite (WAL), прогнозы и когорты считаются на сервере. Агент обращается к данным только через MCP-сервер с read-only доступом; Белстат используется как источник при ETL-синхронизации.\par}
+{\fontsize{7.4}{9.5}\selectfont\color{Body}\raggedright Веб-интерфейс взаимодействует с серверной частью по REST и SSE; сервер владеет единственным подключением на запись в SQLite (WAL), рассчитывает прогнозы и когортные сценарии. ИИ-агент обращается к данным исключительно через сервер MCP в режиме чтения; портал Белстата используется при обновлении статистики.\par}
 \end{frame}
 
-% --- SLIDE 5: Data Collection, Cleaning & Geospatial Layer ---
+% --- SLIDE 6: Data Collection & Cleaning (Russian Domain Terms, No DB/Table Names) ---
 \begin{frame}{Подсистема сбора и очистки данных}
 \begin{columns}[T,onlytextwidth]
   \begin{column}{0.48\linewidth}
-    \subhead{Объём и структура БД \texttt{demography.db}}
+    \subhead{Объём и структура базы данных}
     \vspace{2pt}
     \begin{itemize}
-      \item \texttt{population}: \textbf{361 044} строки (\texttt{2010–2025} факт + 3 модели прогноза \texttt{2026–2035}).
-      \item Детализация: \textbf{21} возрастная группа (17 пятилетних когорт + 3 группы трудоспособности) $\times$ \textbf{3} типа местности (всего / город / село).
-      \item \texttt{indicators}: \textbf{79 058} строк по \textbf{14} индикаторам Белстата (рождаемость, смертность, естеств. прирост, браки, разводы, миграция, плотность).
-      \item \texttt{territories} (374 записи) и \texttt{model\_metrics} (метрики бэктеста).
-      \item Идемпотентный CLI \texttt{prepare.py} и Docker-профиль \texttt{belstat-sync}.
+      \item \textbf{Численность населения:} \textbf{361 044} записи (\texttt{2010–2025} факт и 3 модели прогноза \texttt{2026–2035}).
+      \item \textbf{Детализация:} \textbf{21} возрастная группа (17 пятилетних когорт и 3 группы трудоспособности) $\times$ \textbf{3} типа местности (всего / город / село).
+      \item \textbf{Демографические показатели:} \textbf{79 058} записей по \textbf{14} показателям Белстата (рождаемость, смертность, естественный прирост, браки, разводы, миграция, плотность).
+      \item \textbf{Справочник территорий} (374 записи) и \textbf{метрики точности моделей}.
+      \item Повторяемый скрипт обновления данных и отдельный профиль синхронизации в Docker.
     \end{itemize}
   \end{column}
 
   \begin{column}{0.02\linewidth}
     \centering
-    \tikz\draw[Hairline, line width=0.6pt](0,0)--(0,5.6cm);
+    \tikz\draw[Hairline, line width=0.6pt](0,0)--(0,5.5cm);
   \end{column}
 
   \begin{column}{0.48\linewidth}
@@ -258,15 +280,45 @@
     \vspace{2pt}
     \begin{itemize}
       \item \textbf{Города областного подчинения:} 10 городов объединены с окружающими районами; области агрегируются динамически без двойного учёта.
-      \item \textbf{Пропуски миграции за 2025 г.:} восстановлены по балансовому тождеству (прибывшие $-$ выбывшие $=$ сальдо) для г. Бобруйска и Бобруйского района.
-      \item \textbf{Пропуски Белстата 2020–2023 гг.:} честно отображаются в UI — недоступные годы приглушены на слайдере, легенда предлагает переход к ближайшему году.
-      \item \textbf{Геопокрытие 119/119:} исправлен дубль ID Глусского р-на (\texttt{919205}), добавлен полигон Дрибинского р-на (\texttt{919207}) из OSM с подрезкой 5 соседей.
+      \item \textbf{Пропуски миграции за 2025 г.:} восстановлены по балансовому тождеству (прибывшие $-$ выбывшие $=$ сальдо).
+      \item \textbf{Пропуски Белстата 2020–2023 гг.:} честно отображаются в интерфейсе — недоступные годы приглушены на ползунке, легенда предлагает переход к ближайшему году.
+      \item \textbf{Полное покрытие карты (119/119):} устранены дублирующиеся коды и восполнены недостающие границы районов по данным OpenStreetMap.
     \end{itemize}
   \end{column}
 \end{columns}
 \end{frame}
 
-% --- SLIDE 6: Full-Screen Dribin / 119 Territories Map ---
-\begin{frame}{Геопокрытие: 119 территорий (Дрибинский район)}
-\fullscreenshot[6.15cm]{screenshots/02_map_dribin.png}{Могилёвская область после интеграции полигона Дрибинского района (919207) из OpenStreetMap и исправления Глусского района (919205)}{Сделайте приближенный скриншот Могилёвской области с выделенным Дрибинским районом (919207) и подсказкой при наведении}
+% --- SLIDE 7: HeatMap & 19 Indicators Catalog ---
+\begin{frame}{Интерактивная тепловая карта (HeatMap) и 19 показателей}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.59\linewidth}
+    \subhead{Каталог показателей тепловой карты}
+    \vspace{2pt}
+    \setlength{\tabcolsep}{3.5pt}
+    \renewcommand{\arraystretch}{1.28}
+    {\fontsize{7.4}{9.5}\selectfont
+    \begin{tabular}{|>{\raggedright\arraybackslash}p{2.55cm}|>{\raggedright\arraybackslash}p{4.15cm}|c|}
+      \hline
+      \textbf{Категория} & \textbf{Показатели на карте} & \textbf{Годы} \\
+      \hline
+      \textbf{Население (3)} & Численность, темп прироста (\%), плотность населения & 2010–2035 \\ \hline
+      \textbf{Рождаемость и смертность (6)} & Рождения, смерти, естеств. прирост (абс. и на 1000 чел.) & 2010–2025 \\ \hline
+      \textbf{Браки и разводы (4)} & Число браков и разводов (абс. и на 1000 чел.) & 2010–2025 \\ \hline
+      \textbf{Миграция (3)} & Прибывшие, выбывшие, сальдо миграции & 2010–2025 \\ \hline
+      \textbf{Структура (3)} & Доля старше труд., демогр. нагрузка, доля города (\%) & 2010–2035 \\
+      \hline
+    \end{tabular}}
+  \end{column}
+
+  \begin{column}{0.38\linewidth}
+    \subhead{Ключевые возможности HeatMap}
+    \vspace{2pt}
+    \begin{itemize}
+      \item \textbf{Покрытие 119/119:} цветовая кодировка всех районов и г. Минска по выбранному показателю.
+      \item \textbf{Факт и прогноз:} переключение по ползунку \texttt{2010–2035} с визуальным разделением истории и прогноза.
+      \item \textbf{Адаптивная шкала:} автоматический расчёт цветовых диапазонов, легенда и мгновенные подсказки при наведении.
+      \item \textbf{Синхронизация:} выбор территории открывает краткую сводку и переход к подробной аналитике.
+    \end{itemize}
+  \end{column}
+\end{columns}
 \end{frame}
