@@ -189,6 +189,7 @@
 
 .data-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
   font-size: 0.84rem;
@@ -251,8 +252,14 @@
 
 .col-rank { width: 56px; text-align: center; color: var(--text-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .data-table th.col-rank { text-align: center; }
-.col-name { font-weight: 600; min-width: 168px; }
-.col-value { width: 36%; min-width: 170px; }
+.col-name {
+  font-weight: 600;
+  width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.col-value { width: auto; }
 .col-id { width: 88px; text-align: right; color: var(--text-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .data-table th.col-id { text-align: right; }
 .data-table th.col-id .th-button { justify-content: flex-end; }
@@ -341,8 +348,9 @@
   .search__input { width: 100%; }
   .search { flex: 1 1 200px; }
   .col-id, .data-table th.col-id { display: none; }
+  .data-table { table-layout: auto; }
   .col-value { width: auto; min-width: 110px; }
-  .col-name { min-width: 136px; }
+  .col-name { width: 180px; min-width: 136px; white-space: normal; }
   .value-cell__number { min-width: 72px; }
 }
 

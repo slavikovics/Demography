@@ -279,8 +279,9 @@
 }
 
 .compare-table__col-name {
-  width: 30%;
+  width: 22%;
   min-width: 170px;
+  max-width: 260px;
 }
 
 .compare-table__name {

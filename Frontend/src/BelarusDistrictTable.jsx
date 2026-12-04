@@ -167,7 +167,7 @@ function BelarusDistrictTable({
   const columns = useMemo(() => {
     const cols = [
       { key: 'rank', title: t('table.rank'), sortable: false, className: 'col-rank' },
-      { key: 'name', title: t('table.name'), sortable: true, className: 'col-name' },
+      { key: 'name', title: level === 'region' ? t('table.region') : t('table.name'), sortable: true, className: 'col-name' },
       { key: 'value', title: valueColumnTitle, sortable: true, className: 'col-value' },
     ];
     if (hasStructuralCols) {
@@ -181,7 +181,7 @@ function BelarusDistrictTable({
       cols.push({ key: 'compare', title: '', sortable: false, className: 'col-compare' });
     }
     return cols;
-  }, [t, valueColumnTitle, hasStructuralCols, showCompareCol]);
+  }, [t, level, valueColumnTitle, hasStructuralCols, showCompareCol]);
 
   const exportCsv = () => {
     const csvCols = [
