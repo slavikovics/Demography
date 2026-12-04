@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { apiUrl, BELARUS_ID, DERIVED_METRIC_MAP, isDerivedMetric, POPULATION } from './config';
 import { formatNumber, formatSigned, localeOf, localizeUnit } from './format';
-import { useFetchJson } from './hooks';
+import { useYearlyFetchJson } from './hooks';
 import { derivedMetricLabel, derivedMetricUnit, indicatorName, isSigned } from './indicators';
 import './BelarusDistrictTable.css';
 
@@ -91,11 +91,11 @@ function BelarusDistrictTable({
     ? `${apiUrl}/population_table/?year=${year}&model=${model}&sort_by=id&sorting_direction=asc&level=${level}${parentParam}`
     : `${apiUrl}/indicators/${indicator}/table/?year=${year}&model=${model}&sort_by=id&sorting_direction=asc`;
 
-  const table = useFetchJson(tableUrl);
-  const countrySummary = useFetchJson(
+  const table = useYearlyFetchJson(tableUrl);
+  const countrySummary = useYearlyFetchJson(
     derivedMode ? `${apiUrl}/map/summary/?year=${year}&model=${model}&level=all` : null
   );
-  const interesting = useFetchJson(
+  const interesting = useYearlyFetchJson(
     populationMode
       ? `${apiUrl}/population_table/interesting_data?year=${year}&model=${model}&level=${level}`
       : null

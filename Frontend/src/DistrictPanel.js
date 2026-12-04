@@ -1,7 +1,7 @@
 import TerritoryStats from './TerritoryStats';
 
 function Badge({ source }) {
-  return <span className={`badge${source.isForecast ? ' badge--forecast' : ''}`}>{source.label}</span>;
+  return <span className={`badge badge--inline${source.isForecast ? ' badge--forecast' : ''}`}>{source.label}</span>;
 }
 
 // Компактная превью-панель выбранного района на карте (основные цифры + «Подробнее» и «+ Сравнить»)
@@ -31,9 +31,11 @@ export default function DistrictPanel({
           <h2 className="card-header__title">{title}</h2>
           <div className="card-header__meta">
             <span>{t('common.year')}: <strong>{year}</strong></span>
-            <span>{t('common.regionId')}: <strong>{regionId}</strong></span>
+            <span className="card-header__region">
+              <span>{t('common.regionId')}: <strong>{regionId}</strong></span>
+              <Badge source={source} />
+            </span>
           </div>
-          <Badge source={source} />
         </div>
         <button
           type="button"

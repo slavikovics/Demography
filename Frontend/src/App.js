@@ -222,17 +222,14 @@ function App() {
     navigate({ view: lastPrimaryViewRef.current || 'map' });
   }, [navigate]);
 
-  const handleIndicatorChange = useCallback((nextIndicator) => {
+  const handleIndicatorChange = (nextIndicator) => {
     setIndicator(nextIndicator);
-    setRoute((prev) => (
-      prev.view === 'territory' && prev.section !== 'overview'
-        ? { ...prev, section: 'overview' }
-        : prev
-    ));
-  }, [setIndicator]);
+    if (view === 'territory' && route.section !== 'overview') {
+      setRoute({ ...route, section: 'overview' });
+    }
+  };
 
   const showYearSlider = view === 'map' || view === 'table';
-  const showCompareBar = view === 'map' || view === 'table';
 
   return (
     <div className="app">
@@ -303,13 +300,13 @@ function App() {
             onYearChange={setYear}
             minYear={minYear}
             maxYear={maxYear}
-            maxHistoricalYear={lastYear}
+            maxHistoricalYear={metadata.data?.max_historical_year ?? lastHistoricalYear(POPULATION)}
+            indicatorHistoricalYear={lastYear}
             model={model}
             availableModels={availableModels}
             modelMetrics={modelMetrics}
             indicators={indicators}
             indicator={indicator}
-            source={source}
             geoJson={belarusGeoJson}
             regions={regions}
             districtNameById={districtNameById}
@@ -331,6 +328,7 @@ function App() {
             maxYear={maxYear}
             maxHistoricalYear={lastYear}
             model={model}
+            modelMetrics={modelMetrics}
             indicators={indicators}
             indicator={indicator}
             onAdd={addCompare}
@@ -354,19 +352,18 @@ function App() {
         )}
       </main>
 
-      {showCompareBar && (
-        <CompareBar
-          t={t}
-          compareIds={compareIds}
-          nameById={districtNameById}
-          onRemove={toggleCompare}
-          onClear={clearCompare}
-          onOpen={handleOpenCompare}
-        />
-      )}
-
       {showYearSlider && (
         <footer className="app-footer">
+          {compareIds.length > 0 && (
+            <CompareBar
+              t={t}
+              compareIds={compareIds}
+              nameById={districtNameById}
+              onRemove={toggleCompare}
+              onClear={clearCompare}
+              onOpen={handleOpenCompare}
+            />
+          )}
           <YearSlider
             t={t}
             year={year}

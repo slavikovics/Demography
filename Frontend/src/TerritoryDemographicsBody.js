@@ -1,17 +1,19 @@
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useId, useMemo, useState } from 'react';
+import ModelAccuracy from './ModelAccuracy';
 import AgePyramidChart from './AgePyramidChart';
 import { apiUrl, LAST_HISTORICAL_POPULATION_YEAR, MODELS } from './config';
-import { useFetchJson } from './hooks';
+import { useFetchJson, useYearlyFetchJson } from './hooks';
+import { formatNumber, localizeUnit } from './format';
 import RangeSlider from './RangeSlider';
 import TerritoryStats from './TerritoryStats';
 import TimeSeriesChart from './TimeSeriesChart';
 
 /**
- * Shared 4-tab body used by both CountryCard (Republic of Belarus) and DistrictPanel (selected district):
+ * Four demographic sections for the territory detail view:
  *   - Overview: TerritoryStats + Population Time Series (2010–2035) with confidence band & model comparison
- *   - Age: Working-age stacked bar, dependency ratio, area-type filter, and 17-cohort AgePyramidChart
+ *   - Age: Working-age figures, dependency ratio, area-type filter, and 17-cohort AgePyramidChart
  *   - Urban / Rural: Urbanization split + 2010–2025 Urban vs Rural dynamics chart
- *   - Scenario: Interactive cohort-component projection (fertility, mortality, migration sliders & projected pyramid)
+ *   - Scenario: Interactive cohort-component projection (fertility, mortality, and migration)
  */
 const DEFAULT_SCENARIO = { fertility: 1.0, mortality: 1.0, migration: 1.0 };
 
@@ -71,7 +73,7 @@ const ScenarioControls = memo(function ScenarioControls({ t, isFull, initialScen
   };
 
   return (
-    <div className={isFull ? 'demographics-card scenario-controls-card' : 'scenario-controls-card'}>
+    <div className="scenario-controls-card">
       <div className="scenario-presets-row">
         <div className="area-pills">
           {SCENARIO_PRESETS.map((preset) => (
@@ -144,43 +146,70 @@ const ScenarioControls = memo(function ScenarioControls({ t, isFull, initialScen
   );
 });
 
+function formatShare(percent, language) {
+  return percent == null ? '—' : `${formatNumber(percent, language, 2)}%`;
+}
+
+function HistoricalYear({ t, requestedYear, effectiveYear }) {
+  if (effectiveYear === requestedYear) return null;
+  return (
+    <p className="territory-section__scope">
+      {t('territory.fallbackYear', { year: effectiveYear, requested: requestedYear })}
+    </p>
+  );
+}
+
+function ChartLoading({ t, width, height }) {
+  return (
+    <div className="skeleton wide-trend-loading" style={{ aspectRatio: width / height }} role="status" aria-label={t('common.loading')} />
+  );
+}
+
 export default function TerritoryDemographicsBody({
   t,
   language,
   territoryId,
   year,
+  indicatorHistoricalYear,
   maxHistoricalYear = LAST_HISTORICAL_POPULATION_YEAR,
   model,
   availableModels = MODELS,
   modelMetrics = [],
   indicatorInfo,
   regionIds,
-  showTrend = false,
   activeTab,
   onTabChange,
   layout = 'compact',
 }) {
   const [internalTab, setInternalTab] = useState('overview'); // 'overview' | 'age' | 'urban' | 'scenario'
   const panelTab = activeTab ?? internalTab;
+  const populationSelected = !indicatorInfo;
+  const tabsId = useId();
   const setPanelTab = (next) => {
     if (onTabChange) onTabChange(next);
     else setInternalTab(next);
   };
   const isFull = layout === 'full';
+  const [narrowChart, setNarrowChart] = useState(() => window.innerWidth <= 600);
+  useEffect(() => {
+    const onResize = () => setNarrowChart(window.innerWidth <= 600);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  const chartSize = narrowChart ? { width: 380, height: 235 } : { width: 900, height: 330 };
   const [areaType, setAreaType] = useState('By all types');
-  const [compareModels, setCompareModels] = useState(false);
   const [debouncedScenario, setDebouncedScenario] = useState(DEFAULT_SCENARIO);
-  const [pyramidYear, setPyramidYear] = useState(null);
 
   useEffect(() => {
     setAreaType('By all types');
   }, [territoryId]);
 
-  const popTsUrl = territoryId && (panelTab === 'overview' || panelTab === 'scenario')
+  const popTsUrl = territoryId && ((panelTab === 'overview' && populationSelected) || panelTab === 'scenario')
     ? `${apiUrl}/population/timeseries/?territory_id=${territoryId}&gender=Total`
     : null;
+  const breakdownArea = panelTab === 'age' ? areaType : 'By all types';
   const demoUrl = territoryId && (panelTab === 'age' || panelTab === 'urban')
-    ? `${apiUrl}/population/demographics/?territory_id=${territoryId}&year=${year}&area_type=${encodeURIComponent(areaType)}`
+    ? `${apiUrl}/population/demographics/?territory_id=${territoryId}&year=${year}&area_type=${encodeURIComponent(breakdownArea)}`
     : null;
   const urbanTsUrl = territoryId && panelTab === 'urban'
     ? `${apiUrl}/population/urban_rural_timeseries/?territory_id=${territoryId}`
@@ -193,46 +222,53 @@ export default function TerritoryDemographicsBody({
     : null;
 
   const popTs = useFetchJson(popTsUrl);
-  const demographics = useFetchJson(demoUrl);
+  const demographics = useYearlyFetchJson(demoUrl);
   const urbanTs = useFetchJson(urbanTsUrl);
   const cohort = useFetchJson(cohortUrl);
 
-  const popSeries = useMemo(() => {
-    const rows = popTs.data || [];
-    if (!rows.length) return [];
+  const availableAreas = demographics.data?.available_area_types;
+  useEffect(() => {
+    if (panelTab === 'age' && !demographics.loading && availableAreas?.length && !availableAreas.includes(areaType)) {
+      setAreaType(availableAreas[0]);
+    }
+  }, [panelTab, demographics.loading, availableAreas, areaType]);
 
-    const histPoints = rows
-      .filter((p) => p.model === 'historical')
-      .sort((a, b) => a.year - b.year);
-    const lastHist = histPoints[histPoints.length - 1];
-
-    const list = [
-      {
-        key: 'historical',
-        label: t('panel.trendHistory'),
-        points: histPoints,
-        isPrimary: true,
-        dashed: false,
-      },
-    ];
-
-    const modelsToPlot = compareModels ? availableModels : [model];
-    modelsToPlot.forEach((mdl) => {
-      const fPts = rows
-        .filter((p) => p.model === mdl)
-        .sort((a, b) => a.year - b.year);
-      if (fPts.length > 0) {
-        list.push({
-          key: mdl,
-          label: t(`model.${mdl}`),
-          points: lastHist ? [lastHist, ...fPts] : fPts,
-          isPrimary: mdl === model,
-          dashed: true,
+  const indicatorSeries = useFetchJson(panelTab === 'overview' && indicatorInfo
+    ? indicatorInfo.isDerived
+      ? `${apiUrl}/population/derived_series/?territory_id=${territoryId}&indicator=${indicatorInfo.code}`
+      : `${apiUrl}/indicators/${indicatorInfo.code}/series/?territory_id=${territoryId}&model=all`
+    : null);
+  const trend = populationSelected ? popTs : indicatorSeries;
+  const cutoff = populationSelected ? maxHistoricalYear : indicatorHistoricalYear;
+  const trendSeries = useMemo(() => {
+    const rows = trend.loading ? [] : trend.data || [];
+    const historical = rows.filter((point) => point.model === 'historical');
+    const normalize = (point) => ({ ...point, people: point.people ?? point.value });
+    const last = historical.at(-1);
+    const series = historical.length ? [{
+      key: 'historical', label: t('panel.trendHistory'), points: historical.map(normalize),
+    }] : [];
+    const forecasts = new Map();
+    for (const forecastModel of availableModels) {
+      const points = rows.filter((point) => point.model === forecastModel).map(normalize);
+      if (!points.length) continue;
+      const signature = JSON.stringify(points.map(({ year, people, people_lower, people_upper }) =>
+        [year, people, people_lower, people_upper]));
+      if (forecasts.has(signature)) {
+        const curve = forecasts.get(signature);
+        curve.label += ` / ${t(`model.${forecastModel}`)}`;
+        curve.models.push(forecastModel);
+        curve.isPrimary ||= forecastModel === model;
+      } else {
+        forecasts.set(signature, {
+          key: forecastModel, label: t(`model.${forecastModel}`), models: [forecastModel],
+          points: last?.year + 1 === points[0].year ? [normalize(last), ...points] : points,
+          dashed: true, isPrimary: forecastModel === model,
         });
       }
-    });
-    return list;
-  }, [popTs.data, compareModels, availableModels, model, t]);
+    }
+    return [...series, ...forecasts.values()];
+  }, [trend.data, trend.loading, availableModels, model, t]);
 
   const urbanSeries = useMemo(() => {
     const rows = urbanTs.data || [];
@@ -276,7 +312,6 @@ export default function TerritoryDemographicsBody({
     const histPoints = rows
       .filter((p) => p.model === 'historical')
       .sort((a, b) => a.year - b.year);
-    const lastHist = histPoints[histPoints.length - 1];
 
     if (histPoints.length > 0) {
       list.push({
@@ -285,19 +320,6 @@ export default function TerritoryDemographicsBody({
         points: histPoints,
         isPrimary: true,
         dashed: false,
-      });
-    }
-
-    const statPoints = rows
-      .filter((p) => p.model === model)
-      .sort((a, b) => a.year - b.year);
-    if (statPoints.length > 0) {
-      list.push({
-        key: model,
-        label: t(`model.${model}`),
-        points: lastHist ? [lastHist, ...statPoints] : statPoints,
-        isPrimary: false,
-        dashed: true,
       });
     }
 
@@ -310,17 +332,7 @@ export default function TerritoryDemographicsBody({
       dashed: true,
     });
     return list;
-  }, [cohortData, popTs.data, model, t]);
-
-  const availablePyramidYears = useMemo(() => {
-    if (!cohortData?.pyramids) return [];
-    return Object.keys(cohortData.pyramids).sort();
-  }, [cohortData]);
-
-  const effectivePyramidYear =
-    pyramidYear && cohortData?.pyramids?.[pyramidYear]
-      ? pyramidYear
-      : availablePyramidYears[availablePyramidYears.length - 1] || null;
+  }, [cohortData, popTs.data, t]);
 
   const projectedEndPoint = useMemo(() => {
     const series = cohortData?.annual_series;
@@ -331,30 +343,24 @@ export default function TerritoryDemographicsBody({
     return { ...end, deltaPct };
   }, [cohortData]);
 
-  const { sortedMetrics, bestMetricModel, activeMetric } = useMemo(() => {
-    const valid = modelMetrics.filter((m) => typeof m?.mape === 'number');
-    const sorted = [...valid].sort((a, b) => a.mape - b.mape);
-    return {
-      sortedMetrics: sorted,
-      bestMetricModel: sorted[0]?.model || null,
-      activeMetric: valid.find((m) => m.model === model) || null,
-    };
-  }, [modelMetrics, model]);
+  const forecastModels = new Set(trendSeries.flatMap((series) => series.models || []));
+  const sortedMetrics = populationSelected
+    ? modelMetrics.filter((metric) => forecastModels.has(metric.model))
+    : [];
 
-  const formatMetricInt = (val) => (
-    typeof val === 'number'
-      ? Math.round(val).toLocaleString(language === 'english' ? 'en-US' : 'ru-RU')
-      : '—'
-  );
-
-  const demoData = demographics.data;
+  const demoData = demographics.loading ? null : demographics.data;
+  const workingGroups = demoData?.working_groups;
+  const urbanYears = urbanSeries[0]?.points;
+  const scenarioLoading = cohort.loading || (Boolean(cohortData) && popTs.loading);
 
   return (
     <>
-      <div className="panel-tabs" role="tablist">
+      {populationSelected && <div className="panel-tabs" role="tablist">
         <button
           type="button"
           role="tab"
+          id={`${tabsId}-overview`}
+          aria-controls={tabsId}
           aria-selected={panelTab === 'overview'}
           className={`panel-tabs__btn${panelTab === 'overview' ? ' is-active' : ''}`}
           onClick={() => setPanelTab('overview')}
@@ -364,6 +370,8 @@ export default function TerritoryDemographicsBody({
         <button
           type="button"
           role="tab"
+          id={`${tabsId}-age`}
+          aria-controls={tabsId}
           aria-selected={panelTab === 'age'}
           className={`panel-tabs__btn${panelTab === 'age' ? ' is-active' : ''}`}
           onClick={() => setPanelTab('age')}
@@ -373,6 +381,8 @@ export default function TerritoryDemographicsBody({
         <button
           type="button"
           role="tab"
+          id={`${tabsId}-urban`}
+          aria-controls={tabsId}
           aria-selected={panelTab === 'urban'}
           className={`panel-tabs__btn${panelTab === 'urban' ? ' is-active' : ''}`}
           onClick={() => setPanelTab('urban')}
@@ -382,141 +392,59 @@ export default function TerritoryDemographicsBody({
         <button
           type="button"
           role="tab"
+          id={`${tabsId}-scenario`}
+          aria-controls={tabsId}
           aria-selected={panelTab === 'scenario'}
           className={`panel-tabs__btn${panelTab === 'scenario' ? ' is-active' : ''}`}
           onClick={() => setPanelTab('scenario')}
         >
           {t('panel.tabScenario')}
         </button>
-      </div>
+      </div>}
 
-      <div className={`card-body${isFull ? ' card-body--full' : ''}`}>
+      <div
+        id={tabsId}
+        className={isFull ? 'territory-page__body' : 'card-body'}
+        role={populationSelected ? 'tabpanel' : undefined}
+        aria-labelledby={populationSelected ? `${tabsId}-${panelTab}` : undefined}
+      >
         {panelTab === 'overview' && (
-          <div className={`demographics-panel${isFull ? ' demographics-panel--grid' : ''}`}>
-            <div className={`demographics-col${isFull ? ' demographics-card' : ''}`}>
-              <TerritoryStats
-                t={t}
-                language={language}
-                territoryId={territoryId}
-                year={year}
-                model={model}
-                indicatorInfo={indicatorInfo}
-                regionIds={regionIds}
-                showTrend={showTrend}
-              />
-            </div>
-
-            {popSeries.length > 0 && (
-              <div className={`pop-trend-block${isFull ? ' demographics-card' : ''}`}>
-                <div className="pop-trend-header">
-                  <div className="section-label">{t('panel.populationDynamics')}</div>
-                  {availableModels.length > 1 && (
-                    <button
-                      type="button"
-                      className={`area-pill${compareModels ? ' is-active' : ''}`}
-                      onClick={() => setCompareModels((v) => !v)}
-                    >
-                      {t('panel.compareModels')}
-                    </button>
-                  )}
-                </div>
-                <TimeSeriesChart
-                  seriesList={popSeries}
-                  selectedYear={year}
-                  maxHistoricalYear={maxHistoricalYear}
-                  width={isFull ? 760 : 420}
-                  height={isFull ? 250 : 200}
-                  t={t}
-                />
-
-                {sortedMetrics.length > 0 && (
-                  <div className="model-accuracy-box">
-                    <div className="model-accuracy-header">
-                      <span className="model-accuracy-title">{t('model.accuracyTitle')}</span>
-                      {(activeMetric?.evaluated_years || sortedMetrics[0]?.evaluated_years) && (
-                        <span className="model-accuracy-period">
-                          {t('model.accuracyBacktest', {
-                            years: activeMetric?.evaluated_years || sortedMetrics[0].evaluated_years,
-                          })}
-                        </span>
-                      )}
-                    </div>
-
-                    {compareModels ? (
-                      <div className="model-accuracy-table-wrap">
-                        <table className="model-accuracy-table">
-                          <thead>
-                            <tr>
-                              <th scope="col">{t('controls.model')}</th>
-                              <th scope="col" title={t('model.mapeHint')}>{t('model.mape')}</th>
-                              <th scope="col" title={t('model.maeHint')}>{t('model.mae')}</th>
-                              <th scope="col" title={t('model.rmseHint')}>{t('model.rmse')}</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {sortedMetrics.map((m) => (
-                              <tr
-                                key={m.model}
-                                className={m.model === model ? 'is-selected' : undefined}
-                              >
-                                <td className="model-accuracy-name">
-                                  <div className="model-accuracy-name__inner">
-                                    <span>{t(`model.${m.model}`)}</span>
-                                    {m.model === bestMetricModel && (
-                                      <span className="model-best-pill">{t('model.best')}</span>
-                                    )}
-                                  </div>
-                                </td>
-                                <td className="model-accuracy-num">{m.mape.toFixed(2)}%</td>
-                                <td className="model-accuracy-num">{formatMetricInt(m.mae)}</td>
-                                <td className="model-accuracy-num">{formatMetricInt(m.rmse)}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    ) : activeMetric && (
-                      <div className="model-accuracy-single">
-                        <span className="model-accuracy-stat">
-                          <span>{t('model.mape')}</span>
-                          <strong>{activeMetric.mape.toFixed(2)}%</strong>
-                        </span>
-                        <span className="model-accuracy-stat">
-                          <span>{t('model.mae')}</span>
-                          <strong>{formatMetricInt(activeMetric.mae)}</strong>
-                        </span>
-                        <span className="model-accuracy-stat">
-                          <span>{t('model.rmse')}</span>
-                          <strong>{formatMetricInt(activeMetric.rmse)}</strong>
-                        </span>
-                        {activeMetric.model === bestMetricModel && (
-                          <span className="model-best-pill">{t('model.best')}</span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
+          <div className="demographics-panel territory-detail-columns">
+            <section className="demographics-col territory-snapshot">
+              <h3 className="territory-section__title">{t('territory.snapshot', { indicator: indicatorInfo?.name || t('panel.population'), year })}</h3>
+              <TerritoryStats t={t} language={language} territoryId={territoryId}
+                year={year} model={model} indicatorInfo={indicatorInfo}
+                regionIds={regionIds} showPopulation={populationSelected} compactPopulation={isFull} />
+              <ModelAccuracy t={t} language={language} metrics={sortedMetrics} model={model} />
+            </section>
+            <section>
+              {trend.loading ? (
+                <ChartLoading t={t} {...chartSize} />
+              ) : trendSeries.length ? (
+                <TimeSeriesChart seriesList={trendSeries} selectedYear={year}
+                  maxHistoricalYear={cutoff}
+                  valueSuffix={indicatorInfo ? localizeUnit(indicatorInfo.unit || indicatorSeries.data?.[0]?.unit, language) : ''}
+                  chartLabel={indicatorInfo?.name || t('panel.populationDynamics')} hideSelectedYearLabel {...chartSize} t={t} />
+              ) : (
+                <div className="empty-note">{t(trend.error ? 'common.error' : 'panel.trendEmpty')}</div>
+              )}
+            </section>
           </div>
         )}
 
         {panelTab === 'age' && (
-          <div className={`demographics-panel${isFull ? ' demographics-panel--stack' : ''}`}>
-            <div className={isFull ? 'demographics-card demographics-summary-bar' : 'demographics-col'}>
-              {demoData && demoData.effective_year !== year && (
-                <div className="breakdown-note">
-                  {t('panel.breakdownYearNote')}: <strong>{demoData.effective_year}</strong>
-                </div>
-              )}
-
-              {demoData?.available_area_types?.length > 1 && (
-                <div className="area-pills">
-                  {demoData.available_area_types.map((at) => (
+          <div className="demographics-panel territory-detail-columns">
+            <section className="demographics-col">
+              <h3 className="territory-section__title">{t('territory.ageSnapshot')}</h3>
+              {demoData && <HistoricalYear t={t} requestedYear={year} effectiveYear={demoData.effective_year} />}
+              {availableAreas?.length > 1 && (
+                <div className="area-pills" role="group" aria-label={t('territory.areaFilter')}>
+                  {availableAreas.map((at) => (
                     <button
                       key={at}
                       type="button"
                       className={`area-pill${areaType === at ? ' is-active' : ''}`}
+                      aria-pressed={areaType === at}
                       onClick={() => setAreaType(at)}
                     >
                       {areaLabel(at)}
@@ -526,189 +454,172 @@ export default function TerritoryDemographicsBody({
               )}
 
               {demographics.loading ? (
-                <div className="skeleton-group" aria-busy="true">
-                  <div className="skeleton skeleton--title" />
-                  <div className="skeleton skeleton--chart" />
+                <div className="skeleton-row" role="status" aria-label={t('common.loading')}>
+                  <div className="skeleton" />
+                  <div className="skeleton" />
+                  <div className="skeleton" />
+                </div>
+              ) : workingGroups ? (
+                <dl className="territory-age-stats">
+                  {[
+                    ['panel.underWorking', workingGroups.under_working_pct],
+                    ['panel.workingAge', workingGroups.working_age_pct],
+                    ['panel.overWorking', workingGroups.over_working_pct],
+                  ].map(([label, percent]) => (
+                    <div className="demographic-stat" key={label}>
+                      <dt className="demographic-stat__label">{t(label)}</dt>
+                      <dd className="demographic-stat__value">{formatShare(percent, language)}</dd>
+                    </div>
+                  ))}
+                  {workingGroups.dependency_ratio != null && (
+                    <div className="demographic-stat">
+                      <dt className="demographic-stat__label">{t('panel.dependencyRatio')}</dt>
+                      <dd className="demographic-stat__value">{formatNumber(workingGroups.dependency_ratio, language, 2)}</dd>
+                      <dd className="demographic-stat__share">{t('panel.dependencyUnit')}</dd>
+                    </div>
+                  )}
+                </dl>
+              ) : (
+                <div className="empty-note">{t(demographics.error ? 'common.error' : 'panel.noBreakdown')}</div>
+              )}
+            </section>
+            <section className="demographics-col">
+              <h3 className="territory-section__title">{t('panel.agePyramid')}</h3>
+              {demographics.loading ? (
+                <div className="pyramid-wrapper">
+                  <ChartLoading t={t} width={isFull ? 634 : 372} height={isFull ? 319 : 268} />
                 </div>
               ) : demoData?.age_pyramid?.length > 0 ? (
-                demoData.working_groups && (
-                  <div className="working-block">
-                    <div className="section-label">{t('panel.workingStructure')}</div>
-                    <div className="stacked-bar">
-                      <div className="bar-seg seg-youth" style={{ width: `${demoData.working_groups.under_working_pct || 0}%` }} />
-                      <div className="bar-seg seg-working" style={{ width: `${demoData.working_groups.working_age_pct || 0}%` }} />
-                      <div className="bar-seg seg-senior" style={{ width: `${demoData.working_groups.over_working_pct || 0}%` }} />
-                    </div>
-                    <div className="working-legend">
-                      <span><i className="dot seg-youth" /> {t('panel.underWorking')}: <strong>{demoData.working_groups.under_working_pct}%</strong></span>
-                      <span><i className="dot seg-working" /> {t('panel.workingAge')}: <strong>{demoData.working_groups.working_age_pct}%</strong></span>
-                      <span><i className="dot seg-senior" /> {t('panel.overWorking')}: <strong>{demoData.working_groups.over_working_pct}%</strong></span>
-                    </div>
-                    {demoData.working_groups.dependency_ratio !== null && (
-                      <div className="dependency-badge">
-                        {t('panel.dependencyRatio')}: <strong>{demoData.working_groups.dependency_ratio}</strong> {t('panel.dependencyUnit')}
-                      </div>
-                    )}
-                  </div>
-                )
-              ) : (
-                <div className="empty-note">{t('panel.noBreakdown')}</div>
-              )}
-            </div>
-
-            {!demographics.loading && demoData?.age_pyramid?.length > 0 && (
-              <div className={isFull ? 'demographics-card' : undefined}>
-                <div className="section-label">{t('panel.agePyramid')}</div>
                 <AgePyramidChart cohorts={demoData.age_pyramid} wide={isFull} t={t} />
-              </div>
-            )}
+              ) : workingGroups ? (
+                <div className="empty-note">{t('panel.noBreakdown')}</div>
+              ) : null}
+            </section>
           </div>
         )}
 
         {panelTab === 'urban' && (
-          <div className={`demographics-panel${isFull ? ' demographics-panel--stack' : ''}`}>
-            <div className={isFull ? 'demographics-card demographics-summary-bar' : 'demographics-col'}>
-              {demoData && demoData.effective_year !== year && (
-                <div className="breakdown-note">
-                  {t('panel.breakdownYearNote')}: <strong>{demoData.effective_year}</strong>
-                </div>
-              )}
+          <div className="demographics-panel territory-detail-columns">
+            <section className="demographics-col">
+              <h3 className="territory-section__title">{t('territory.urbanSnapshot')}</h3>
+              {demoData && <HistoricalYear t={t} requestedYear={year} effectiveYear={demoData.effective_year} />}
 
               {demographics.loading ? (
-                <div className="skeleton-group" aria-busy="true">
-                  <div className="skeleton skeleton--title" />
-                  <div className="skeleton skeleton--chart" />
+                <div className="skeleton-row" role="status" aria-label={t('common.loading')}>
+                  <div className="skeleton" />
+                  <div className="skeleton" />
                 </div>
               ) : demoData?.urban_rural ? (
-                <>
-                  <div className="urban-split-cards">
-                    <div className="urban-stat">
-                      <span className="urban-stat__label">{t('panel.urban')}</span>
-                      <strong className="urban-stat__value urban-stat__value--urban">
-                        {demoData.urban_rural.urban.toLocaleString()}
-                      </strong>
-                      <span className="urban-stat__share">{demoData.urban_rural.urban_share}%</span>
-                    </div>
-                    <div className="urban-stat">
-                      <span className="urban-stat__label">{t('panel.rural')}</span>
-                      <strong className="urban-stat__value urban-stat__value--rural">
-                        {demoData.urban_rural.rural.toLocaleString()}
-                      </strong>
-                      <span className="urban-stat__share">{demoData.urban_rural.rural_share}%</span>
-                    </div>
+                <div className="urban-split-cards">
+                  <div className="demographic-stat">
+                    <span className="demographic-stat__label">{t('panel.urban')}</span>
+                    <strong className="demographic-stat__value demographic-stat__value--urban">
+                      {formatNumber(demoData.urban_rural.urban, language, 0)}
+                    </strong>
+                    <span className="demographic-stat__share">{formatShare(demoData.urban_rural.urban_share, language)}</span>
                   </div>
+                  <div className="demographic-stat">
+                    <span className="demographic-stat__label">{t('panel.rural')}</span>
+                    <strong className="demographic-stat__value demographic-stat__value--rural">
+                      {formatNumber(demoData.urban_rural.rural, language, 0)}
+                    </strong>
+                    <span className="demographic-stat__share">{formatShare(demoData.urban_rural.rural_share, language)}</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="empty-note">{t(demographics.error ? 'common.error' : 'panel.noBreakdown')}</div>
+              )}
+            </section>
 
-                  <div className="stacked-bar">
-                    <div className="bar-seg seg-urban" style={{ width: `${demoData.urban_rural.urban_share || 0}%` }} />
-                    <div className="bar-seg seg-rural" style={{ width: `${demoData.urban_rural.rural_share || 0}%` }} />
-                  </div>
+            <section>
+              {urbanTs.loading ? (
+                <ChartLoading t={t} {...chartSize} />
+              ) : urbanYears?.length > 0 ? (
+                <>
+                  <p className="territory-section__scope">
+                    {t('territory.historicalRange', {
+                      start: urbanYears[0].year,
+                      end: urbanYears[urbanYears.length - 1].year,
+                    })}
+                  </p>
+                  <TimeSeriesChart
+                    seriesList={urbanSeries}
+                    chartLabel={t('panel.urbanDynamics')}
+                    selectedYear={demoData?.effective_year}
+                    hideSelectedYearLabel={demoData?.effective_year === year}
+                    maxHistoricalYear={urbanYears[urbanYears.length - 1].year}
+                    {...chartSize}
+                    t={t}
+                  />
                 </>
               ) : (
-                <div className="empty-note">{t('panel.noBreakdown')}</div>
+                <div className="empty-note">{t(urbanTs.error ? 'common.error' : 'panel.trendEmpty')}</div>
               )}
-            </div>
-
-            {!demographics.loading && demoData?.urban_rural && urbanSeries.length > 0 && (
-              <div className={isFull ? 'demographics-card' : undefined}>
-                <div className="section-label">{t('panel.urbanDynamics')}</div>
-                <TimeSeriesChart
-                  seriesList={urbanSeries}
-                  selectedYear={Math.min(year, maxHistoricalYear)}
-                  maxHistoricalYear={maxHistoricalYear}
-                  width={isFull ? 960 : 420}
-                  height={isFull ? 280 : 200}
-                  t={t}
-                />
-              </div>
-            )}
+            </section>
           </div>
         )}
 
         {panelTab === 'scenario' && (
-          <div className={`demographics-panel scenario-panel${isFull ? ' demographics-panel--grid' : ''}`}>
+          <div className="demographics-panel scenario-panel territory-detail-columns">
             <div className="demographics-col">
-              <ScenarioControls
-                t={t}
-                isFull={isFull}
-                initialScenario={debouncedScenario}
-                onCommit={setDebouncedScenario}
-              />
-
-              {cohortData && projectedEndPoint && (
-                <div className="scenario-kpis">
-                  <div className="scenario-kpi">
-                    <span className="scenario-kpi__label">
-                      {t('scenario.projectedEnd', { year: projectedEndPoint.year })}
-                    </span>
-                    <strong className="scenario-kpi__value">
-                      {projectedEndPoint.people.toLocaleString()}
-                    </strong>
-                    <span className={`scenario-kpi__delta${projectedEndPoint.deltaPct >= 0 ? ' is-pos' : ' is-neg'}`}>
-                      {projectedEndPoint.deltaPct >= 0 ? '+' : ''}
-                      {projectedEndPoint.deltaPct.toFixed(1)}%
-                    </span>
-                  </div>
-                  <div className="scenario-kpi">
-                    <span className="scenario-kpi__label">{t('scenario.seniorShare')}</span>
-                    <strong className="scenario-kpi__value">{projectedEndPoint.over_working_pct}%</strong>
-                    <span className="scenario-kpi__sub">
-                      {t('panel.dependencyRatio')}: {projectedEndPoint.dependency_ratio ?? '—'}
-                    </span>
-                  </div>
-                </div>
+              <h3 className="territory-section__title">{t('territory.scenarioAssumptions')}</h3>
+              <p className="territory-section__scope">{t('territory.scenarioScope')}</p>
+              {!cohort.noData && (
+                <ScenarioControls
+                  t={t}
+                  isFull={isFull}
+                  initialScenario={debouncedScenario}
+                  onCommit={setDebouncedScenario}
+                />
               )}
+
             </div>
 
             <div className="demographics-col">
-              {cohort.loading && !cohortData ? (
-                <div className="skeleton-group" aria-busy="true">
-                  <div className="skeleton skeleton--title" />
-                  <div className="skeleton skeleton--chart" />
-                </div>
-              ) : cohort.error && !cohortData ? (
-                <div className="empty-note">{t('scenario.unavailable')}</div>
-              ) : cohortData ? (
+              <h3 className="territory-section__title">{t('territory.scenarioResults')}</h3>
+              {scenarioLoading ? (
+                <ChartLoading t={t} {...chartSize} />
+              ) : !cohortData ? (
+                <div className="empty-note">{t(cohort.error ? 'common.error' : 'scenario.unavailable')}</div>
+              ) : (
                 <>
-                  {scenarioSeries.length > 0 && (
-                    <div className={isFull ? 'demographics-card' : undefined}>
-                      <div className="section-label">{t('panel.populationDynamics')}</div>
-                      <TimeSeriesChart
-                        seriesList={scenarioSeries}
-                        selectedYear={Math.max(year, cohortData.base_year)}
-                        maxHistoricalYear={cohortData.base_year}
-                        width={isFull ? 760 : 420}
-                        height={isFull ? 240 : 200}
-                        t={t}
-                      />
+                  <p className="territory-section__scope">
+                    {t('territory.scenarioRange', { base: cohortData.base_year, end: cohortData.end_year })}
+                  </p>
+                  {projectedEndPoint && (
+                    <div className="scenario-kpis">
+                      <div className="scenario-kpi">
+                        <span className="scenario-kpi__label">
+                          {t('scenario.projectedEnd', { year: projectedEndPoint.year })}
+                        </span>
+                        <strong className="scenario-kpi__value">
+                          {projectedEndPoint.people.toLocaleString()}
+                        </strong>
+                        <span className={`scenario-kpi__delta${projectedEndPoint.deltaPct >= 0 ? ' is-pos' : ' is-neg'}`}>
+                          {projectedEndPoint.deltaPct >= 0 ? '+' : ''}
+                          {projectedEndPoint.deltaPct.toFixed(1)}% {t('territory.changeFromBaseline')}
+                        </span>
+                      </div>
+                      <div className="scenario-kpi">
+                        <span className="scenario-kpi__label">{t('territory.projectedSeniorShare', { year: projectedEndPoint.year })}</span>
+                        <strong className="scenario-kpi__value">{projectedEndPoint.over_working_pct == null ? '—' : `${projectedEndPoint.over_working_pct}%`}</strong>
+                        <span className="scenario-kpi__sub">
+                          {t('panel.dependencyRatio')}: {projectedEndPoint.dependency_ratio ?? '—'}
+                        </span>
+                      </div>
                     </div>
                   )}
 
-                  {effectivePyramidYear && cohortData.pyramids?.[effectivePyramidYear] && (
-                    <div className={isFull ? 'demographics-card' : undefined}>
-                      <div className="pop-trend-header">
-                        <div className="section-label">{t('scenario.pyramidYear')}</div>
-                        <div className="area-pills">
-                          {availablePyramidYears.map((yr) => (
-                            <button
-                              key={yr}
-                              type="button"
-                              className={`area-pill${effectivePyramidYear === yr ? ' is-active' : ''}`}
-                              onClick={() => setPyramidYear(yr)}
-                            >
-                              {yr}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      <AgePyramidChart
-                        cohorts={cohortData.pyramids[effectivePyramidYear]}
-                        wide={isFull}
-                        t={t}
-                      />
-                    </div>
-                  )}
+                  <TimeSeriesChart
+                    seriesList={scenarioSeries}
+                    chartLabel={t('territory.scenarioProjection')}
+                    selectedYear={cohortData.end_year}
+                    maxHistoricalYear={cohortData.base_year}
+                    {...chartSize}
+                    t={t}
+                  />
                 </>
-              ) : null}
+              )}
             </div>
           </div>
         )}

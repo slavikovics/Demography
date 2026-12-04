@@ -132,6 +132,10 @@ class DemographyDatabase:
                     "CREATE INDEX IF NOT EXISTS idx_population_slice ON population(year, model, age_group, type_of_area, gender)"
                 )
                 cursor.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_population_model_age_area_year "
+                    "ON population(model, age_group, type_of_area, year)"
+                )
+                cursor.execute(
                     "CREATE INDEX IF NOT EXISTS idx_territories_parent ON territories(parent_id)"
                 )
                 conn.commit()

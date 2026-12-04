@@ -24,7 +24,7 @@ function Check() {
  * Доступный выпадающий список (combobox + listbox) с группами опций.
  * options: [{ value, label, group? }] — опции одной группы должны идти подряд.
  */
-export default function Select({ label, value, options, onChange, disabled = false, className = '', menuAlign = 'left' }) {
+export default function Select({ label, value, options, onChange, disabled = false, className = '', menuAlign = 'left', placeholder }) {
   const uid = useId();
   const rootRef = useRef(null);
   const buttonRef = useRef(null);
@@ -59,7 +59,13 @@ export default function Select({ label, value, options, onChange, disabled = fal
   // активная опция всегда в зоне видимости
   useEffect(() => {
     if (!open || active < 0) return;
-    listRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' });
+    const list = listRef.current;
+    const option = list?.querySelector(`[data-index="${active}"]`);
+    if (!option) return;
+    const bounds = list.getBoundingClientRect();
+    const item = option.getBoundingClientRect();
+    if (item.top < bounds.top) list.scrollTop += item.top - bounds.top;
+    else if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
   }, [open, active]);
 
   useEffect(() => () => clearTimeout(typeahead.current.timer), []);
@@ -139,14 +145,14 @@ export default function Select({ label, value, options, onChange, disabled = fal
         aria-expanded={open}
         aria-controls={`${uid}-list`}
         aria-activedescendant={open && active >= 0 ? `${uid}-opt-${active}` : undefined}
-        aria-label={`${label}: ${selected?.label ?? ''}`}
+        aria-label={selected ? `${label}: ${selected.label}` : label}
         disabled={disabled}
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={onKeyDown}
       >
         <span className="select__text">
-          <span className="select__caption">{label}</span>
-          <span className="select__value">{selected?.label ?? '—'}</span>
+          {!placeholder && <span className="select__caption">{label}</span>}
+          <span className="select__value">{selected?.label ?? placeholder ?? '—'}</span>
         </span>
         <Chevron open={open} />
       </button>

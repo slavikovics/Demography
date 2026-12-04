@@ -148,3 +148,5 @@
   .header-controls__indicator { grid-column: 1 / -1; }
   .header-controls--compact { grid-template-columns: 1fr; max-width: none; }
 }
+
+.brand__link { color: inherit; text-decoration: none; }

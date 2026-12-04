@@ -25,39 +25,66 @@ export function usePersistentState(key, initialValue, overrideValue) {
 }
 
 // Загрузка JSON с отменой устаревших запросов. 404 — это «нет данных», а не ошибка.
-export function useFetchJson(url) {
-  const [state, setState] = useState({ data: null, loading: Boolean(url), error: null, status: null });
+export function useFetchJson(url, delayMs = 0) {
+  const [state, setState] = useState({ data: null, error: null, status: null, request: null });
   const [attempt, setAttempt] = useState(0);
+  const request = useMemo(() => ({ url, delayMs }), [url, delayMs, attempt]);
 
   useEffect(() => {
+    const { url, delayMs } = request;
     if (!url) {
-      setState({ data: null, loading: false, error: null, status: null });
+      setState({ data: null, error: null, status: null, request });
       return undefined;
     }
 
     const controller = new AbortController();
-    setState((prev) => ({ ...prev, loading: true, error: null }));
 
-    fetch(url, { signal: controller.signal })
-      .then(async (response) => {
+    const load = async () => {
+      try {
+        const response = await fetch(url, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+
         if (response.ok) {
           const data = await response.json();
-          setState({ data, loading: false, error: null, status: response.status });
+          if (controller.signal.aborted) return;
+          setState({ data, error: null, status: response.status, request });
         } else {
           const error = response.status === 404 ? null : new Error(`HTTP ${response.status}`);
-          setState({ data: null, loading: false, error, status: response.status });
+          setState({ data: null, error, status: response.status, request });
         }
-      })
-      .catch((error) => {
-        if (error.name === 'AbortError') return;
-        setState({ data: null, loading: false, error, status: null });
-      });
+      } catch (error) {
+        if (controller.signal.aborted || error.name === 'AbortError') return;
+        setState({ data: null, error, status: null, request });
+      }
+    };
 
-    return () => controller.abort();
-  }, [url, attempt]);
+    let timer;
+    if (delayMs > 0) {
+      timer = setTimeout(load, delayMs);
+    } else {
+      load();
+    }
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [request]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  return { ...state, noData: state.status === 404, reload };
+  const settled = Boolean(url) && state.request === request;
+  return {
+    data: url ? state.data : null,
+    loading: Boolean(url) && !settled,
+    error: settled ? state.error : null,
+    status: settled ? state.status : null,
+    noData: settled && state.status === 404,
+    reload,
+  };
+}
+
+export function useYearlyFetchJson(url) {
+  return useFetchJson(url, 150);
 }
 
 export function useIndicators() {
@@ -69,7 +96,7 @@ export function useIndicators() {
 export function useIndicatorValues(indicatorCode, year, model) {
   const active = indicatorCode && !isDerivedMetric(indicatorCode);
   const url = active ? `${apiUrl}/indicators/${indicatorCode}/?year=${year}&model=${model}` : null;
-  const { data, loading, error, noData, reload } = useFetchJson(url);
+  const { data, loading, error, noData, reload } = useYearlyFetchJson(url);
 
   const values = useMemo(() => {
     const result = {};
@@ -83,13 +110,13 @@ export function useIndicatorValues(indicatorCode, year, model) {
 // Сводка по всем районам/областям для населения и производных метрик (урбанизация, старение, нагрузка, прирост)
 export function useMapSummary(enabled, year, model, level = 'district') {
   const url = enabled ? `${apiUrl}/map/summary/?year=${year}&model=${model}&level=${level}` : null;
-  const { data, loading, error, noData, reload } = useFetchJson(url);
+  const { data, loading, error, noData, reload } = useYearlyFetchJson(url);
   return { rows: data || [], loading, error, noData, reload };
 }
 
 export function usePopulation(territoryId, year, model) {
   const url = territoryId ? `${apiUrl}/population/?territory_id=${territoryId}&year=${year}&model=${model}` : null;
-  const { data, loading, error, noData } = useFetchJson(url);
+  const { data, loading, error, noData } = useYearlyFetchJson(url);
   return { records: data || [], loading, error, noData };
 }
 

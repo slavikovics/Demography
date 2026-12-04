@@ -99,29 +99,22 @@ function ChatPage({ t, language, indicators, chat, districtNameById, onSelectTer
 
   return (
     <div className="chat-page">
-      <header className="chat-bar">
-        <div className="chat-bar__heading">
-          <h2 className="chat-bar__title">{t('chat.title')}</h2>
-          <p className="chat-bar__subtitle">{t('chat.subtitle')}</p>
-        </div>
-
-        <div className="chat-bar__actions">
-          {confirmClear ? (
-            <div className="confirm" role="group" aria-label={t('chat.clearConfirm')}>
-              <span>{t('chat.clearConfirm')}</span>
-              <button type="button" className="button-danger" onClick={() => { clear(); setConfirmClear(false); }}>{t('chat.clearYes')}</button>
-              <button type="button" className="button-secondary" onClick={() => setConfirmClear(false)}>{t('chat.clearNo')}</button>
-            </div>
-          ) : (
-            <button type="button" className="button-secondary" disabled={messages.length === 0} onClick={() => setConfirmClear(true)}>
-              <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-                <path d="M3 4.5h10M6.5 4.5V3h3v1.5M5 4.5l.6 8.5h4.8l.6-8.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              {t('chat.clear')}
-            </button>
-          )}
-        </div>
-      </header>
+      <div className="chat-actions">
+        {confirmClear ? (
+          <div className="confirm" role="group" aria-label={t('chat.clearConfirm')}>
+            <span>{t('chat.clearConfirm')}</span>
+            <button type="button" className="button-danger" onClick={() => { clear(); setConfirmClear(false); }}>{t('chat.clearYes')}</button>
+            <button type="button" className="button-secondary" onClick={() => setConfirmClear(false)}>{t('chat.clearNo')}</button>
+          </div>
+        ) : (
+          <button type="button" className="button-secondary" disabled={messages.length === 0} onClick={() => setConfirmClear(true)}>
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+              <path d="M3 4.5h10M6.5 4.5V3h3v1.5M5 4.5l.6 8.5h4.8l.6-8.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            {t('chat.clear')}
+          </button>
+        )}
+      </div>
 
       {unavailable && (
         <div className="chat-banner" role="alert">

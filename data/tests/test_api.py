@@ -311,3 +311,20 @@ def test_map_summary_estimates_2010_2019_working_age_and_projects_forecasts(test
     assert 2025 in meta["derived_available_years"]["over_working_share"]
 
 
+
+
+@pytest.mark.parametrize("indicator", ["growth_pct", "urban_share", "over_working_share", "dependency_ratio"])
+def test_derived_series_matches_snapshot(client, indicator):
+    response = client.get(
+        "/population/derived_series/", params={"territory_id": 919130, "indicator": indicator}
+    )
+    assert response.status_code == 200
+    points = response.json()
+    if indicator == "growth_pct":
+        assert {point["model"] for point in points} == {"historical", "prophet"}
+    for point in points:
+        snapshot = client.get("/map/summary/", params={
+            "level": "all", "year": point["year"], "model": point["model"],
+        }).json()
+        row = next(row for row in snapshot if row["id"] == 919130)
+        assert point["value"] == row[indicator]
