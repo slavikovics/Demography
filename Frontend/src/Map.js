@@ -52,6 +52,7 @@ export default function BelarusDistrictMap({
   compareIds = [],
   compareFull = false,
   onToggleCompare,
+  onOpenTerritory,
 }) {
   const derivedMode = isDerivedMetric(indicator);
   const derivedMeta = DERIVED_METRIC_MAP[indicator] || null;
@@ -172,12 +173,10 @@ export default function BelarusDistrictMap({
           t={t}
           language={language}
           year={year}
-          maxHistoricalYear={maxHistoricalYear}
           model={model}
-          availableModels={availableModels}
-          modelMetrics={modelMetrics}
           indicatorInfo={indicatorInfo}
           source={source}
+          onOpenDetails={onOpenTerritory}
         />
         {!loading && (
           <IndicatorLegend
@@ -202,16 +201,14 @@ export default function BelarusDistrictMap({
             language={language}
             feature={selectedFeature}
             year={year}
-            maxHistoricalYear={maxHistoricalYear}
             model={model}
-            availableModels={availableModels}
-            modelMetrics={modelMetrics}
             indicatorInfo={indicatorInfo}
             regionIds={regionIds}
             source={source}
             isCompared={compareIds.includes(selectedFeature.properties.regionId)}
             compareFull={compareFull}
             onToggleCompare={onToggleCompare}
+            onOpenDetails={onOpenTerritory}
             onClose={() => onSelectRegion(null)}
           />
         </div>

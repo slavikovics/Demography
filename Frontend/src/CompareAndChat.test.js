@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { CompareBar, buildDistrictNameMap } from './ComparePanel';
+import ComparePage from './pages/ComparePage';
 import { createT } from './i18n';
 import { extractMapTerritoriesFromMessage } from './utils/territoryLinks';
 
@@ -70,5 +71,29 @@ describe('CompareBar & territory links', () => {
       { id: 919071, name: 'г. Минск' },
       { id: 919205, name: 'Глусский район' },
     ]);
+  });
+
+  test('ComparePage shows empty prompt with <2 districts and lets user pick a district', () => {
+    const names = new Map([[919071, 'г. Минск'], [919205, 'Глусский район']]);
+    const onAdd = vi.fn();
+    render(
+      <ComparePage
+        t={t}
+        language="russian"
+        compareIds={[919071]}
+        nameById={names}
+        year={2025}
+        onYearChange={() => {}}
+        model="prophet"
+        onAdd={onAdd}
+        onRemove={() => {}}
+        onClear={() => {}}
+        onBack={() => {}}
+      />
+    );
+    expect(screen.getByText(/Выберите от 2 до 4 районов/)).toBeInTheDocument();
+    const select = screen.getByRole('combobox', { name: /Добавить район/ });
+    fireEvent.change(select, { target: { value: '919205' } });
+    expect(onAdd).toHaveBeenCalledWith(919205);
   });
 });

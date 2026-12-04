@@ -53,8 +53,9 @@ export default function Header({
     { value: 'chat', label: t('nav.chat') },
   ];
 
-  // на странице чата показатель и модель не нужны — остаётся только язык
+  // на странице чата показатель и модель не нужны; на странице сравнения скрываем показатель
   const chatMode = tab === 'chat';
+  const compareMode = tab === 'compare';
 
   return (
     <header className="app-header">
@@ -65,24 +66,24 @@ export default function Header({
         </div>
       </div>
 
-      <div className={`header-controls${chatMode ? ' header-controls--compact' : ''}`}>
+      <div className={`header-controls${chatMode ? ' header-controls--compact' : ''}${compareMode ? ' header-controls--compare' : ''}`}>
+        {!chatMode && !compareMode && (
+          <Select
+            className="header-controls__indicator"
+            label={t('controls.indicator')}
+            value={indicator}
+            options={indicatorOptions}
+            onChange={onIndicatorChange}
+          />
+        )}
         {!chatMode && (
-          <>
-            <Select
-              className="header-controls__indicator"
-              label={t('controls.indicator')}
-              value={indicator}
-              options={indicatorOptions}
-              onChange={onIndicatorChange}
-            />
-            <Select
-              className="header-controls__model"
-              label={t('controls.model')}
-              value={model}
-              options={modelOptions}
-              onChange={onModelChange}
-            />
-          </>
+          <Select
+            className="header-controls__model"
+            label={t('controls.model')}
+            value={model}
+            options={modelOptions}
+            onChange={onModelChange}
+          />
         )}
         <Select
           className="header-controls__language"

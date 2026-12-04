@@ -1,18 +1,16 @@
 import { useState } from 'react';
 import { BELARUS_ID } from './config';
-import TerritoryDemographicsBody from './TerritoryDemographicsBody';
+import TerritoryStats from './TerritoryStats';
 
-// Сводка по республике в целом (обзор + динамика + возрастная пирамида + город/село)
+// Компактная превью-карточка республики на карте (основные цифры + переход к подробностям)
 export default function CountryCard({
   t,
   language,
   year,
-  maxHistoricalYear,
   model,
-  availableModels,
-  modelMetrics = [],
   indicatorInfo,
   source,
+  onOpenDetails,
 }) {
   const [collapsed, setCollapsed] = useState(() => window.innerWidth < 720);
 
@@ -48,17 +46,32 @@ export default function CountryCard({
       </header>
 
       {!collapsed && (
-        <TerritoryDemographicsBody
-          t={t}
-          language={language}
-          territoryId={BELARUS_ID}
-          year={year}
-          maxHistoricalYear={maxHistoricalYear}
-          model={model}
-          availableModels={availableModels}
-          modelMetrics={modelMetrics}
-          indicatorInfo={indicatorInfo}
-        />
+        <>
+          <div className="card-body">
+            <TerritoryStats
+              t={t}
+              language={language}
+              territoryId={BELARUS_ID}
+              year={year}
+              model={model}
+              indicatorInfo={indicatorInfo}
+            />
+          </div>
+          {onOpenDetails && (
+            <footer className="side-panel__footer">
+              <button
+                type="button"
+                className="expand-details-btn"
+                onClick={() => onOpenDetails(BELARUS_ID)}
+              >
+                <span>{t('panel.expandDetails')}</span>
+                <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                  <path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+            </footer>
+          )}
+        </>
       )}
     </section>
   );

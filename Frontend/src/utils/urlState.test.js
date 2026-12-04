@@ -50,5 +50,18 @@ describe('urlState', () => {
       language: 'english',
     });
     expect(chatQs).toBe('?tab=chat&lang=en');
+
+    const compareQs = buildUrlSearch({
+      view: 'compare',
+      year: 2025,
+      model: 'exponential',
+      compare: [919071, 919130],
+    });
+    expect(compareQs).toBe('?year=2025&model=exponential&ids=919071%2C919130');
+    expect(parseUrlState(compareQs)).toEqual({
+      year: 2025,
+      model: 'exponential',
+      compare: [919071, 919130],
+    });
   });
 });
