@@ -145,7 +145,8 @@ export default function BelarusDistrictMap({
         bounds={BELARUS_BOUNDS}
         boundsOptions={{ padding: [24, 24] }}
         minZoom={5}
-        maxBounds={[[48.5, 18], [59, 38]]}
+        /* Generous margin around Belarus so border districts center cleanly at zoom 7.5 on wide screens without maxBounds snap-back */
+        maxBounds={[[45, 12], [62, 44]]}
         zoomSnap={0.25}
         zoomControl={false}
         attributionControl={false}
