@@ -222,6 +222,15 @@ function App() {
     navigate({ view: lastPrimaryViewRef.current || 'map' });
   }, [navigate]);
 
+  const handleIndicatorChange = useCallback((nextIndicator) => {
+    setIndicator(nextIndicator);
+    setRoute((prev) => (
+      prev.view === 'territory' && prev.section !== 'overview'
+        ? { ...prev, section: 'overview' }
+        : prev
+    ));
+  }, [setIndicator]);
+
   const showYearSlider = view === 'map' || view === 'table';
   const showCompareBar = view === 'map' || view === 'table';
 
@@ -239,7 +248,7 @@ function App() {
         onTabChange={handleTabChange}
         indicators={indicators}
         indicator={indicator}
-        onIndicatorChange={setIndicator}
+        onIndicatorChange={handleIndicatorChange}
       />
 
       <main className="app-main">
