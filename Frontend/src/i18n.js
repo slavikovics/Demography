@@ -16,8 +16,6 @@ const dictionary = {
     'controls.indicator': 'Показатель',
     'controls.model': 'Модель прогноза',
     'controls.language': 'Язык',
-    'controls.copyLink': 'Ссылка',
-    'controls.linkCopied': 'Скопировано',
 
     'indicator.population': 'Население',
     'indicator.growth_pct': 'Прирост населения за год (%)',
@@ -276,8 +274,6 @@ const dictionary = {
     'controls.indicator': 'Indicator',
     'controls.model': 'Forecast model',
     'controls.language': 'Language',
-    'controls.copyLink': 'Share',
-    'controls.linkCopied': 'Copied',
 
     'indicator.population': 'Population',
     'indicator.growth_pct': 'Annual population growth (%)',
