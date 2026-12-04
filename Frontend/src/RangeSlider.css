@@ -1,0 +1,246 @@
+/* Custom range slider styled in YearSlider's visual language (adapted for light surfaces) */
+
+.range-slider {
+  --thumb: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.range-slider--compact {
+  --thumb: 18px;
+  gap: 4px;
+}
+
+.range-slider__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.range-slider__label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--slate-800);
+  cursor: pointer;
+}
+
+.range-slider--compact .range-slider__label {
+  font-size: 0.74rem;
+}
+
+.range-slider__value {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: var(--navy-900);
+  font-size: 0.76rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.range-slider__value.is-modified {
+  background: var(--accent-gradient);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(66, 153, 225, 0.3);
+}
+
+.range-slider--compact .range-slider__value {
+  min-width: 44px;
+  padding: 1px 7px;
+  font-size: 0.7rem;
+}
+
+.range-slider__track-area {
+  position: relative;
+  height: 24px;
+  min-width: 0;
+}
+
+.range-slider__track-area.has-ticks {
+  height: 46px;
+}
+
+.range-slider--compact .range-slider__track-area {
+  height: 20px;
+}
+
+.range-slider--compact .range-slider__track-area.has-ticks {
+  height: 40px;
+}
+
+.range-slider__track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #dbe4ee;
+  overflow: hidden;
+}
+
+.range-slider--compact .range-slider__track {
+  top: 7px;
+  height: 6px;
+}
+
+.range-slider__fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--share));
+  background: linear-gradient(90deg, var(--blue-500), var(--teal-500));
+  border-radius: 999px;
+}
+
+.range-slider__baseline {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--baseline-share));
+  width: 2px;
+  transform: translateX(-50%);
+  background: rgba(26, 54, 93, 0.4);
+  pointer-events: none;
+}
+
+.range-slider__input {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: var(--thumb);
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.range-slider__input:focus {
+  outline: none;
+}
+
+.range-slider__input::-webkit-slider-runnable-track {
+  height: var(--thumb);
+  background: transparent;
+}
+
+.range-slider__input::-moz-range-track {
+  height: var(--thumb);
+  background: transparent;
+}
+
+.range-slider__input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  border-radius: 50%;
+  background: #fff;
+  border: 4px solid var(--blue-500);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.24);
+  transition: transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.range-slider__input::-moz-range-thumb {
+  width: calc(var(--thumb) - 8px);
+  height: calc(var(--thumb) - 8px);
+  border-radius: 50%;
+  background: #fff;
+  border: 4px solid var(--blue-500);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.24);
+}
+
+.range-slider__input:hover::-webkit-slider-thumb {
+  transform: scale(1.1);
+}
+
+.range-slider__input:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px rgba(66, 153, 225, 0.45);
+}
+
+.range-slider__input:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 4px rgba(66, 153, 225, 0.45);
+}
+
+.range-slider__ticks {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--thumb) + 1px);
+  height: 22px;
+  pointer-events: none;
+}
+
+.range-tick {
+  position: absolute;
+  left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--tick-share));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--text-muted);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.range-tick__mark {
+  width: 2px;
+  height: 5px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+.range-tick--baseline .range-tick__mark {
+  height: 7px;
+  opacity: 0.85;
+}
+
+.range-tick__label {
+  font-size: 0.66rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.range-tick:hover {
+  color: var(--navy-900);
+}
+
+.range-tick--active {
+  color: var(--navy-900);
+}
+
+.range-tick--active .range-tick__mark {
+  background: var(--teal-500);
+  opacity: 1;
+}
+
+.range-tick--active .range-tick__label {
+  font-weight: 700;
+  color: var(--navy-900);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .range-slider__value,
+  .range-slider__input::-webkit-slider-thumb {
+    transition: none;
+  }
+}

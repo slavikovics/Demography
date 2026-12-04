@@ -39,6 +39,9 @@ const dictionary = {
     'model.mape': 'MAPE',
     'model.mae': 'MAE',
     'model.rmse': 'RMSE',
+    'model.mapeHint': 'Средняя абсолютная процентная ошибка (%)',
+    'model.maeHint': 'Средняя абсолютная ошибка (чел.)',
+    'model.rmseHint': 'Среднеквадратическая ошибка (чел.)',
 
     'source.historical': 'Белстат',
     'source.forecast': 'Прогноз',
@@ -306,6 +309,9 @@ const dictionary = {
     'model.mape': 'MAPE',
     'model.mae': 'MAE',
     'model.rmse': 'RMSE',
+    'model.mapeHint': 'Mean absolute percentage error (%)',
+    'model.maeHint': 'Mean absolute error (people)',
+    'model.rmseHint': 'Root mean square error (people)',
 
     'source.historical': 'Belstat',
     'source.forecast': 'Forecast',

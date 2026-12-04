@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import AgePyramidChart from './AgePyramidChart';
 import { apiUrl, LAST_HISTORICAL_POPULATION_YEAR, MODELS } from './config';
 import { useFetchJson } from './hooks';
+import RangeSlider from './RangeSlider';
 import TerritoryStats from './TerritoryStats';
 import TimeSeriesChart from './TimeSeriesChart';
 
@@ -18,6 +19,24 @@ const SCENARIO_PRESETS = [
   { key: 'baseline', fertility: 1.0, mortality: 1.0, migration: 1.0 },
   { key: 'highFertility', fertility: 1.2, mortality: 0.95, migration: 1.0 },
   { key: 'zeroMigration', fertility: 1.0, mortality: 1.0, migration: 0.0 },
+];
+
+const FERTILITY_TICKS = [
+  { value: 0.7, label: '-30%' },
+  { value: 1.0, label: '0%' },
+  { value: 1.4, label: '+40%' },
+];
+
+const MORTALITY_TICKS = [
+  { value: 0.7, label: '-30%' },
+  { value: 1.0, label: '0%' },
+  { value: 1.3, label: '+30%' },
+];
+
+const MIGRATION_TICKS = [
+  { value: 0, label: '×0' },
+  { value: 1.0, label: '×1.0' },
+  { value: 2.0, label: '×2.0' },
 ];
 
 function formatFactorPct(factor) {
@@ -286,7 +305,7 @@ export default function TerritoryDemographicsBody({
       <div className={`card-body${isFull ? ' card-body--full' : ''}`}>
         {panelTab === 'overview' && (
           <div className={`demographics-panel${isFull ? ' demographics-panel--grid' : ''}`}>
-            <div className="demographics-col">
+            <div className={`demographics-col${isFull ? ' demographics-card' : ''}`}>
               <TerritoryStats
                 t={t}
                 language={language}
@@ -336,34 +355,38 @@ export default function TerritoryDemographicsBody({
                     </div>
 
                     {compareModels ? (
-                      <table className="model-accuracy-table">
-                        <thead>
-                          <tr>
-                            <th />
-                            <th>{t('model.mape')}</th>
-                            <th>{t('model.mae')}</th>
-                            <th>{t('model.rmse')}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {sortedMetrics.map((m) => (
-                            <tr
-                              key={m.model}
-                              className={m.model === model ? 'is-selected' : undefined}
-                            >
-                              <td className="model-accuracy-name">
-                                <span>{t(`model.${m.model}`)}</span>
-                                {m.model === bestMetricModel && (
-                                  <span className="model-best-pill">{t('model.best')}</span>
-                                )}
-                              </td>
-                              <td>{m.mape.toFixed(2)}%</td>
-                              <td>{formatMetricInt(m.mae)}</td>
-                              <td>{formatMetricInt(m.rmse)}</td>
+                      <div className="model-accuracy-table-wrap">
+                        <table className="model-accuracy-table">
+                          <thead>
+                            <tr>
+                              <th scope="col">{t('controls.model')}</th>
+                              <th scope="col" title={t('model.mapeHint')}>{t('model.mape')}</th>
+                              <th scope="col" title={t('model.maeHint')}>{t('model.mae')}</th>
+                              <th scope="col" title={t('model.rmseHint')}>{t('model.rmse')}</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                          </thead>
+                          <tbody>
+                            {sortedMetrics.map((m) => (
+                              <tr
+                                key={m.model}
+                                className={m.model === model ? 'is-selected' : undefined}
+                              >
+                                <td className="model-accuracy-name">
+                                  <div className="model-accuracy-name__inner">
+                                    <span>{t(`model.${m.model}`)}</span>
+                                    {m.model === bestMetricModel && (
+                                      <span className="model-best-pill">{t('model.best')}</span>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="model-accuracy-num">{m.mape.toFixed(2)}%</td>
+                                <td className="model-accuracy-num">{formatMetricInt(m.mae)}</td>
+                                <td className="model-accuracy-num">{formatMetricInt(m.rmse)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     ) : activeMetric && (
                       <div className="model-accuracy-single">
                         <span className="model-accuracy-stat">
@@ -516,68 +539,75 @@ export default function TerritoryDemographicsBody({
         {panelTab === 'scenario' && (
           <div className={`demographics-panel scenario-panel${isFull ? ' demographics-panel--grid' : ''}`}>
             <div className="demographics-col">
-              <div className="area-pills">
-                {SCENARIO_PRESETS.map((preset) => (
-                  <button
-                    key={preset.key}
-                    type="button"
-                    className={`area-pill${isPresetActive(preset) ? ' is-active' : ''}`}
-                    onClick={() => setScenario({
-                      fertility: preset.fertility,
-                      mortality: preset.mortality,
-                      migration: preset.migration,
-                    })}
-                  >
-                    {t(`scenario.${preset.key}`)}
-                  </button>
-                ))}
-              </div>
-
-              <div className="scenario-sliders">
-                <label className="scenario-slider">
-                  <div className="scenario-slider__row">
-                    <span>{t('scenario.fertility')}</span>
-                    <strong>{formatFactorPct(scenario.fertility)}</strong>
+              <div className={isFull ? 'demographics-card scenario-controls-card' : 'scenario-controls-card'}>
+                <div className="scenario-presets-row">
+                  <div className="area-pills">
+                    {SCENARIO_PRESETS.map((preset) => (
+                      <button
+                        key={preset.key}
+                        type="button"
+                        className={`area-pill${isPresetActive(preset) ? ' is-active' : ''}`}
+                        onClick={() => setScenario({
+                          fertility: preset.fertility,
+                          mortality: preset.mortality,
+                          migration: preset.migration,
+                        })}
+                      >
+                        {t(`scenario.${preset.key}`)}
+                      </button>
+                    ))}
                   </div>
-                  <input
-                    type="range"
-                    min="0.7"
-                    max="1.4"
-                    step="0.05"
+                  {!isPresetActive(SCENARIO_PRESETS[0]) && (
+                    <button
+                      type="button"
+                      className="link-button scenario-reset-btn"
+                      onClick={() => setScenario(DEFAULT_SCENARIO)}
+                    >
+                      {t('scenario.reset')}
+                    </button>
+                  )}
+                </div>
+
+                <div className="scenario-sliders">
+                  <RangeSlider
+                    label={t('scenario.fertility')}
                     value={scenario.fertility}
-                    onChange={(e) => setScenario((prev) => ({ ...prev, fertility: Number(e.target.value) }))}
+                    valueText={formatFactorPct(scenario.fertility)}
+                    min={0.7}
+                    max={1.4}
+                    step={0.05}
+                    baseline={1.0}
+                    ticks={FERTILITY_TICKS}
+                    size={isFull ? 'full' : 'compact'}
+                    onChange={(val) => setScenario((prev) => ({ ...prev, fertility: val }))}
                   />
-                </label>
 
-                <label className="scenario-slider">
-                  <div className="scenario-slider__row">
-                    <span>{t('scenario.mortality')}</span>
-                    <strong>{formatFactorPct(scenario.mortality)}</strong>
-                  </div>
-                  <input
-                    type="range"
-                    min="0.7"
-                    max="1.3"
-                    step="0.05"
+                  <RangeSlider
+                    label={t('scenario.mortality')}
                     value={scenario.mortality}
-                    onChange={(e) => setScenario((prev) => ({ ...prev, mortality: Number(e.target.value) }))}
+                    valueText={formatFactorPct(scenario.mortality)}
+                    min={0.7}
+                    max={1.3}
+                    step={0.05}
+                    baseline={1.0}
+                    ticks={MORTALITY_TICKS}
+                    size={isFull ? 'full' : 'compact'}
+                    onChange={(val) => setScenario((prev) => ({ ...prev, mortality: val }))}
                   />
-                </label>
 
-                <label className="scenario-slider">
-                  <div className="scenario-slider__row">
-                    <span>{t('scenario.migration')}</span>
-                    <strong>×{scenario.migration.toFixed(1)}</strong>
-                  </div>
-                  <input
-                    type="range"
-                    min="0"
-                    max="2"
-                    step="0.1"
+                  <RangeSlider
+                    label={t('scenario.migration')}
                     value={scenario.migration}
-                    onChange={(e) => setScenario((prev) => ({ ...prev, migration: Number(e.target.value) }))}
+                    valueText={`×${scenario.migration.toFixed(1)}`}
+                    min={0}
+                    max={2}
+                    step={0.1}
+                    baseline={1.0}
+                    ticks={MIGRATION_TICKS}
+                    size={isFull ? 'full' : 'compact'}
+                    onChange={(val) => setScenario((prev) => ({ ...prev, migration: val }))}
                   />
-                </label>
+                </div>
               </div>
 
               {cohortData && projectedEndPoint && (

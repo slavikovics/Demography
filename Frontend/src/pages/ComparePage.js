@@ -279,12 +279,12 @@ export default function ComparePage({
                   <table className="compare-table">
                     <thead>
                       <tr>
-                        <th>{t('table.name')}</th>
-                        <th>{t('table.population')}</th>
-                        <th>{t('compare.growthPct')}</th>
-                        <th>{t('table.urbanShare')}</th>
-                        <th>{t('table.overWorkingShare')}</th>
-                        <th>{t('table.dependencyRatio')}</th>
+                        <th scope="col" className="compare-table__col-name">{t('table.name')}</th>
+                        <th scope="col">{t('table.population')}</th>
+                        <th scope="col" title={t('indicator.growth_pct')}>{t('compare.growthPct')}</th>
+                        <th scope="col" title={t('indicator.urban_share')}>{t('table.urbanShare')}</th>
+                        <th scope="col" title={t('indicator.over_working_share')}>{t('table.overWorkingShare')}</th>
+                        <th scope="col" title={t('indicator.dependency_ratio')}>{t('table.dependencyRatio')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -292,28 +292,40 @@ export default function ComparePage({
                         const row = summaryById.get(id);
                         return (
                           <tr key={id}>
-                            <td className="compare-table__name">
-                              <span
-                                className="compare-chip__dot"
-                                style={{ backgroundColor: COMPARE_COLORS[idx % COMPARE_COLORS.length] }}
-                              />
-                              {onOpenTerritory ? (
-                                <button
-                                  type="button"
-                                  className="compare-table__link"
-                                  onClick={() => onOpenTerritory(id)}
-                                >
-                                  {nameById.get(id) || id}
-                                </button>
-                              ) : (
-                                nameById.get(id) || id
-                              )}
+                            <td className="compare-table__name" data-label={t('table.name')}>
+                              <div className="compare-table__name-inner">
+                                <span
+                                  className="compare-chip__dot"
+                                  style={{ backgroundColor: COMPARE_COLORS[idx % COMPARE_COLORS.length] }}
+                                />
+                                {onOpenTerritory ? (
+                                  <button
+                                    type="button"
+                                    className="compare-table__link"
+                                    onClick={() => onOpenTerritory(id)}
+                                  >
+                                    {nameById.get(id) || id}
+                                  </button>
+                                ) : (
+                                  <span>{nameById.get(id) || id}</span>
+                                )}
+                              </div>
                             </td>
-                            <td>{row?.people != null ? formatNumber(row.people, language, 0) : '—'}</td>
-                            <td>{row?.growth_pct != null ? `${formatSigned(row.growth_pct, language, 2)}%` : '—'}</td>
-                            <td>{row?.urban_share != null ? `${row.urban_share}%` : '—'}</td>
-                            <td>{row?.over_working_share != null ? `${row.over_working_share}%` : '—'}</td>
-                            <td>{row?.dependency_ratio != null ? row.dependency_ratio : '—'}</td>
+                            <td data-label={t('table.population')}>
+                              {row?.people != null ? formatNumber(row.people, language, 0) : '—'}
+                            </td>
+                            <td data-label={t('compare.growthPct')}>
+                              {row?.growth_pct != null ? `${formatSigned(row.growth_pct, language, 2)}%` : '—'}
+                            </td>
+                            <td data-label={t('table.urbanShare')}>
+                              {row?.urban_share != null ? `${row.urban_share}%` : '—'}
+                            </td>
+                            <td data-label={t('table.overWorkingShare')}>
+                              {row?.over_working_share != null ? `${row.over_working_share}%` : '—'}
+                            </td>
+                            <td data-label={t('table.dependencyRatio')}>
+                              {row?.dependency_ratio != null ? row.dependency_ratio : '—'}
+                            </td>
                           </tr>
                         );
                       })}

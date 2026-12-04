@@ -125,7 +125,7 @@
 
 .side-panel__footer--actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -133,14 +133,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   width: 100%;
-  padding: 8px 12px;
+  min-width: 0;
+  padding: 8px 10px;
   border-radius: 9px;
   border: none;
   background: var(--accent-gradient);
   color: #ffffff;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -172,8 +173,11 @@
 
 .compare-toggle-btn--block {
   width: 100%;
-  padding: 8px 12px;
-  font-size: 0.82rem;
+  min-width: 0;
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .compare-toggle-btn:hover:not(:disabled) {
@@ -230,27 +234,42 @@
 
 .compare-table-wrap {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
 }
 
 .compare-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.82rem;
+  font-size: 0.84rem;
 }
 
 .compare-table th,
 .compare-table td {
-  padding: 8px 10px;
+  padding: 10px 14px;
   border-bottom: 1px solid #e2e8f0;
   text-align: right;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.compare-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.compare-table tbody tr:hover td {
+  background: #f8fafc;
 }
 
 .compare-table th {
   font-size: 0.72rem;
-  color: #64748b;
+  color: #475569;
   text-transform: uppercase;
-  font-weight: 600;
+  letter-spacing: 0.04em;
+  font-weight: 700;
   background: #f8fafc;
 }
 
@@ -259,12 +278,21 @@
   text-align: left;
 }
 
+.compare-table__col-name {
+  width: 30%;
+  min-width: 170px;
+}
+
 .compare-table__name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   font-weight: 600;
   color: #0f172a;
+  white-space: normal;
+}
+
+.compare-table__name-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .compare-pyramids-grid {
@@ -277,17 +305,18 @@
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
-  padding: 10px 12px;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
 .compare-pyramid-card__head {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   color: #0f172a;
 }
 
@@ -298,13 +327,85 @@
   font-weight: 600;
 }
 
+@media (max-width: 900px) {
+  .compare-pyramids-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 720px) {
   .compare-bar {
     flex-direction: column;
     align-items: stretch;
     bottom: 68px;
   }
-  .compare-pyramids-grid {
-    grid-template-columns: 1fr;
+}
+
+/* Narrow mobile view: render comparison table rows as structured cards */
+@media (max-width: 640px) {
+  .compare-table-wrap {
+    border: none;
+    background: transparent;
+    overflow: visible;
+  }
+
+  .compare-table,
+  .compare-table tbody,
+  .compare-table tr,
+  .compare-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .compare-table thead {
+    display: none;
+  }
+
+  .compare-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .compare-table tr {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #f8fafc;
+    overflow: hidden;
+  }
+
+  .compare-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+    text-align: right;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: normal;
+  }
+
+  .compare-table td::before {
+    content: attr(data-label);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    text-align: left;
+  }
+
+  .compare-table td.compare-table__name {
+    background: #fff;
+    padding: 10px 12px;
+    justify-content: flex-start;
+  }
+
+  .compare-table td.compare-table__name::before {
+    display: none;
+  }
+
+  .compare-table tr td:last-child {
+    border-bottom: none;
   }
 }
