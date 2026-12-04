@@ -263,8 +263,8 @@
 .legend {
   padding: 12px 14px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(6px);
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(15, 23, 42, 0.06);
   box-shadow: var(--shadow-card);
 }
 
@@ -315,20 +315,44 @@
 
 /* ---------- подсказка при наведении на район ---------- */
 
-.leaflet-tooltip.district-label {
+.district-hover-tooltip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 650;
+  pointer-events: none;
   padding: 7px 11px;
-  border: none;
   border-radius: 10px;
   background: #fff;
   color: var(--slate-800);
   font-size: 0.78rem;
   line-height: 1.35;
-  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.25);
+  white-space: nowrap;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.24);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  opacity: 0;
+  visibility: hidden;
+  will-change: transform, opacity;
+  transition: opacity 0.08s ease;
 }
 
-.leaflet-tooltip.district-label strong { display: block; font-weight: 700; color: var(--navy-900); }
-.district-label__value { display: block; font-weight: 700; color: #2b6cb0; font-variant-numeric: tabular-nums; }
-.leaflet-tooltip-top.district-label::before { border-top-color: #fff; }
+.district-hover-tooltip.is-visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.district-hover-tooltip strong {
+  display: block;
+  font-weight: 700;
+  color: var(--navy-900);
+}
+
+.district-label__value {
+  display: block;
+  font-weight: 700;
+  color: #2b6cb0;
+  font-variant-numeric: tabular-nums;
+}
 
 .leaflet-control-zoom { border: none !important; box-shadow: var(--shadow-card) !important; border-radius: 12px !important; overflow: hidden; }
 .leaflet-control-zoom a { color: var(--navy-900) !important; }

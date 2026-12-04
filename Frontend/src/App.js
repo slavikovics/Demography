@@ -167,10 +167,10 @@ function App() {
     ? metadata.data.max_historical_year
     : lastHistoricalYear(indicator);
   const isForecast = year > lastYear;
-  const source = {
+  const source = useMemo(() => ({
     isForecast,
     label: isForecast ? t('source.forecast') : t('source.historical'),
-  };
+  }), [isForecast, t]);
 
   const districtNameById = useMemo(
     () => buildDistrictNameMap(belarusGeoJson, language),

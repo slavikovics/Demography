@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { BELARUS_ID } from './config';
 import TerritoryStats from './TerritoryStats';
 
 // Компактная превью-карточка республики на карте (основные цифры + переход к подробностям)
-export default function CountryCard({
+function CountryCard({
   t,
   language,
   year,
@@ -76,3 +76,5 @@ export default function CountryCard({
     </section>
   );
 }
+
+export default memo(CountryCard);

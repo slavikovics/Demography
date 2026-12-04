@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { formatNumber, formatSigned, localizeUnit } from './format';
 
 function findNearestYear(year, availableYears) {
@@ -17,7 +17,7 @@ function findNearestYear(year, availableYears) {
 
 // Легенда карты: интервалы квантильной шкалы, единица измерения и цвет «нет значения».
 // На узких экранах по умолчанию свёрнута, чтобы не закрывать карту.
-export default function IndicatorLegend({
+function IndicatorLegend({
   t, language, name, unit, buckets, noData, year, availableYears = null, onYearChange, signed,
 }) {
   const [collapsed, setCollapsed] = useState(() => window.innerWidth < 720);
@@ -71,3 +71,5 @@ export default function IndicatorLegend({
     </section>
   );
 }
+
+export default memo(IndicatorLegend);
