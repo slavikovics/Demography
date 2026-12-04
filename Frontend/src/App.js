@@ -71,6 +71,17 @@ function App() {
     ? storedIndicator
     : POPULATION;
 
+  const availableYears = useMemo(() => {
+    if (isDerivedMetric(indicator)) {
+      const list = metadata.data?.derived_available_years?.[indicator];
+      return Array.isArray(list) && list.length > 0 ? list : null;
+    }
+    const found = indicators.find((item) => item.code === indicator);
+    return Array.isArray(found?.available_years) && found.available_years.length > 0
+      ? found.available_years
+      : null;
+  }, [indicator, indicators, metadata.data]);
+
   const t = useMemo(() => createT(language), [language]);
 
   // состояние чата живёт здесь: ответ продолжает приходить, даже если переключиться на другую вкладку
@@ -173,6 +184,8 @@ function App() {
             t={t}
             geoJson={belarusGeoJson}
             year={year}
+            onYearChange={setYear}
+            availableYears={availableYears}
             maxHistoricalYear={lastYear}
             model={model}
             availableModels={availableModels}
@@ -247,6 +260,7 @@ function App() {
             t={t}
             year={year}
             onYearChange={setYear}
+            availableYears={availableYears}
             lastHistoricalYear={lastYear}
             minYear={minYear}
             maxYear={maxYear}

@@ -293,8 +293,25 @@
 .legend__swatch { flex: 0 0 auto; width: 22px; height: 12px; border-radius: 3px; border: 1px solid rgba(15, 23, 42, 0.18); }
 .legend__swatch--empty { background: #cbd5e0; }
 
-.legend__empty { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; font-size: 0.74rem; color: #4a5568; }
+.legend__empty { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; font-size: 0.74rem; color: #4a5568; }
 .legend__empty strong { color: #744210; }
+.legend__jump-btn {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid #94a3b8;
+  background: #fff;
+  color: var(--navy-900);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.legend__jump-btn:hover {
+  background: #ebf8ff;
+  border-color: var(--blue-500);
+}
 
 /* ---------- подсказка при наведении на район ---------- */
 

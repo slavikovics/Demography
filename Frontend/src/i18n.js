@@ -64,6 +64,7 @@ const dictionary = {
     'legend.title': 'Легенда',
     'legend.noData': 'Нет данных за {year} год',
     'legend.noDataHint': 'Белстат не публикует этот показатель по районам за выбранный год.',
+    'legend.goToYear': 'Перейти к {year} г.',
 
     'panel.hint': 'Нажмите на район, чтобы увидеть подробности',
     'panel.total': 'Всего',
@@ -322,6 +323,7 @@ const dictionary = {
     'legend.title': 'Legend',
     'legend.noData': 'No data for {year}',
     'legend.noDataHint': 'Belstat does not publish this indicator by district for the selected year.',
+    'legend.goToYear': 'Go to {year}',
 
     'panel.hint': 'Click a district to see details',
     'panel.total': 'Total',

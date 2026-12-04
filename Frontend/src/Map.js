@@ -37,6 +37,8 @@ export default function BelarusDistrictMap({
   t,
   geoJson,
   year,
+  onYearChange,
+  availableYears = null,
   maxHistoricalYear,
   model,
   availableModels,
@@ -186,6 +188,8 @@ export default function BelarusDistrictMap({
             buckets={colorScale.buckets}
             noData={noData}
             year={year}
+            availableYears={availableYears}
+            onYearChange={onYearChange}
             signed={signed}
           />
         )}

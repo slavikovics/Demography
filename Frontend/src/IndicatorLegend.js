@@ -1,11 +1,28 @@
 import { useState } from 'react';
 import { formatNumber, formatSigned, localizeUnit } from './format';
 
+function findNearestYear(year, availableYears) {
+  if (!Array.isArray(availableYears) || availableYears.length === 0) return null;
+  let best = null;
+  let bestDist = Infinity;
+  for (const candidate of availableYears) {
+    const dist = Math.abs(candidate - year);
+    if (dist < bestDist || (dist === bestDist && candidate < best)) {
+      best = candidate;
+      bestDist = dist;
+    }
+  }
+  return best !== year ? best : null;
+}
+
 // Легенда карты: интервалы квантильной шкалы, единица измерения и цвет «нет значения».
 // На узких экранах по умолчанию свёрнута, чтобы не закрывать карту.
-export default function IndicatorLegend({ t, language, name, unit, buckets, noData, year, signed }) {
+export default function IndicatorLegend({
+  t, language, name, unit, buckets, noData, year, availableYears = null, onYearChange, signed,
+}) {
   const [collapsed, setCollapsed] = useState(() => window.innerWidth < 720);
   const format = signed ? formatSigned : formatNumber;
+  const nearestYear = noData ? findNearestYear(year, availableYears) : null;
 
   return (
     <section className="legend" aria-label={t('legend.title')}>
@@ -27,6 +44,15 @@ export default function IndicatorLegend({ t, language, name, unit, buckets, noDa
         <div className="legend__empty">
           <strong>{t('legend.noData', { year })}</strong>
           <span>{t('legend.noDataHint')}</span>
+          {nearestYear !== null && onYearChange && (
+            <button
+              type="button"
+              className="legend__jump-btn"
+              onClick={() => onYearChange(nearestYear)}
+            >
+              {t('legend.goToYear', { year: nearestYear })}
+            </button>
+          )}
         </div>
       ) : (
         <ul className="legend__list">

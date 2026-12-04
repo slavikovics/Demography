@@ -18,6 +18,7 @@ export default function YearSlider({
   t,
   year,
   onYearChange,
+  availableYears = null,
   lastHistoricalYear,
   sourceLabel,
   minYear = MIN_YEAR,
@@ -30,6 +31,10 @@ export default function YearSlider({
   const years = useMemo(
     () => Array.from({ length: Math.max(1, maxYear - minYear + 1) }, (_, i) => minYear + i),
     [minYear, maxYear]
+  );
+  const availableSet = useMemo(
+    () => (Array.isArray(availableYears) && availableYears.length > 0 ? new Set(availableYears) : null),
+    [availableYears]
   );
   const isForecast = year > lastHistoricalYear;
   const span = Math.max(1, maxYear - minYear);
@@ -101,16 +106,19 @@ export default function YearSlider({
         <div className="year-slider__ticks" aria-hidden="true">
           {years.map((value) => {
             const major = value % 5 === 0 || value === minYear || value === maxYear;
+            const unavailable = Boolean(availableSet && !availableSet.has(value));
             return (
               <button
                 key={value}
                 type="button"
                 tabIndex={-1}
+                title={unavailable ? t('legend.noData', { year: value }) : undefined}
                 className={
                   'tick'
                   + (major ? ' tick--major' : '')
                   + (value === year ? ' tick--active' : '')
                   + (value > lastHistoricalYear ? ' tick--forecast' : '')
+                  + (unavailable ? ' tick--unavailable' : '')
                 }
                 style={{ '--tick-share': share(value) }}
                 onClick={() => { setPlaying(false); onYearChange(value); }}
